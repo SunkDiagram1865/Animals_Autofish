@@ -1,0 +1,349 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Autofish.Pages.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
+    mc:Ignorable="d">
+
+    <Page.Resources>
+        <x:Double x:Key="SettingsCardSpacing">4</x:Double>
+    </Page.Resources>
+
+    <ScrollViewer
+        x:Name="SettingsScroll"
+        Padding="24,16,24,24"
+        HorizontalScrollBarVisibility="Disabled"
+        HorizontalScrollMode="Disabled"
+        VerticalScrollBarVisibility="Auto"
+        VerticalScrollMode="Auto">
+        <StackPanel Spacing="{StaticResource SettingsCardSpacing}">
+
+            <!-- 钓鱼参数 -->
+            <TextBlock
+                Margin="0,4,0,8"
+                FontSize="20"
+                FontWeight="SemiBold"
+                Text="钓鱼参数" />
+
+            <toolkit:SettingsCard Header="抛竿长按时长" Description="按得越久抛得越远（建议 800~2000）">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE916;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <NumberBox
+                        x:Name="CastMsBox"
+                        Width="150"
+                        LargeChange="500"
+                        Maximum="10000"
+                        Minimum="100"
+                        SmallChange="50"
+                        SpinButtonPlacementMode="Inline"
+                        ValueChanged="CastMsBox_ValueChanged" />
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        FontSize="12"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="ms" />
+                </StackPanel>
+            </toolkit:SettingsCard>
+
+            <toolkit:SettingsCard Header="等待上钩超时" Description="超时没有鱼上钩就重新抛竿">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE823;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <NumberBox
+                        x:Name="WaitBiteBox"
+                        Width="150"
+                        LargeChange="10"
+                        Maximum="3600"
+                        Minimum="5"
+                        SmallChange="1"
+                        SpinButtonPlacementMode="Inline"
+                        ValueChanged="WaitBiteBox_ValueChanged" />
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        FontSize="12"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="秒" />
+                </StackPanel>
+            </toolkit:SettingsCard>
+
+            <toolkit:SettingsCard Header="收竿最长长按" Description="防止一直按住收线不松手">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE769;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <NumberBox
+                        x:Name="ReelTimeoutBox"
+                        Width="150"
+                        LargeChange="10"
+                        Maximum="600"
+                        Minimum="5"
+                        SmallChange="1"
+                        SpinButtonPlacementMode="Inline"
+                        ValueChanged="ReelTimeoutBox_ValueChanged" />
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        FontSize="12"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="秒" />
+                </StackPanel>
+            </toolkit:SettingsCard>
+
+            <toolkit:SettingsCard Header="收鱼后等待" Description="等收鱼动画结束后再继续">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE81C;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <NumberBox
+                        x:Name="CatchWaitBox"
+                        Width="150"
+                        LargeChange="500"
+                        Maximum="10000"
+                        Minimum="200"
+                        SmallChange="50"
+                        SpinButtonPlacementMode="Inline"
+                        ValueChanged="CatchWaitBox_ValueChanged" />
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        FontSize="12"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="ms" />
+                </StackPanel>
+            </toolkit:SettingsCard>
+
+            <toolkit:SettingsCard Header="识别轮询间隔" Description="检查感叹号的频率">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE72C;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <NumberBox
+                        x:Name="PollIntervalBox"
+                        Width="150"
+                        LargeChange="100"
+                        Maximum="2000"
+                        Minimum="50"
+                        SmallChange="10"
+                        SpinButtonPlacementMode="Inline"
+                        ValueChanged="PollIntervalBox_ValueChanged" />
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        FontSize="12"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="ms" />
+                </StackPanel>
+            </toolkit:SettingsCard>
+
+            <toolkit:SettingsCard Header="抛竿前校验底部提示" Description="底部显示「按住蓄力」才抛竿，避免误按">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE73E;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <ToggleSwitch x:Name="VerifyHintToggle" Toggled="VerifyHintToggle_Toggled" />
+            </toolkit:SettingsCard>
+
+            <!-- 收竿张力 -->
+            <TextBlock
+                Margin="0,16,0,8"
+                FontSize="20"
+                FontWeight="SemiBold"
+                Text="收竿张力" />
+
+            <toolkit:SettingsCard Header="张力保护" Description="橙色指针爬到右边界就松手，掉回左边界以下就按住；关闭则一直按住收竿">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE7BA;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <ToggleSwitch x:Name="TensionToggle" Toggled="TensionToggle_Toggled" />
+            </toolkit:SettingsCard>
+
+            <toolkit:SettingsCard Header="指针范围" Description="点「调整范围」在示意图上拖动两个圆点，或直接恢复默认">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE946;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock
+                        x:Name="TensionText"
+                        VerticalAlignment="Center"
+                        FontFamily="Consolas"
+                        FontWeight="Bold"
+                        Text="0% — 21%" />
+                    <Button Click="TensionEdit_Click" Content="调整范围" Style="{StaticResource AccentButtonStyle}" />
+                    <Button Click="TensionReset_Click" Content="恢复默认" />
+                </StackPanel>
+            </toolkit:SettingsCard>
+
+            <!-- 窗口行为 -->
+            <TextBlock
+                Margin="0,16,0,8"
+                FontSize="20"
+                FontWeight="SemiBold"
+                Text="窗口行为" />
+
+            <toolkit:SettingsCard Header="开始时最小化窗口" Description="按开始热键启动脚本后自动最小化主窗口">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE921;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <ToggleSwitch x:Name="MinimizeToggle" Toggled="MinimizeToggle_Toggled" />
+            </toolkit:SettingsCard>
+
+            <toolkit:SettingsCard Header="窗口材质" Description="云母：跟随桌面壁纸的柔和底色（默认）；毛玻璃：实时模糊窗口背后的内容。切换后立即生效并记住选择。">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE790;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <ComboBox
+                    x:Name="BackdropCombo"
+                    Width="200"
+                    SelectionChanged="BackdropCombo_SelectionChanged">
+                    <ComboBoxItem Content="云母 (Mica)" />
+                    <ComboBoxItem Content="毛玻璃 (Acrylic)" />
+                </ComboBox>
+            </toolkit:SettingsCard>
+
+            <toolkit:SettingsCard Header="外观主题" Description="切换界面的深色 / 浅色配色，选择会被记住">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE793;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <ComboBox
+                    x:Name="ThemeCombo"
+                    Width="200"
+                    SelectionChanged="ThemeCombo_SelectionChanged">
+                    <ComboBoxItem Content="跟随系统" />
+                    <ComboBoxItem Content="深色 (Dark)" />
+                    <ComboBoxItem Content="浅色 (Light)" />
+                </ComboBox>
+            </toolkit:SettingsCard>
+
+            <!-- 快捷键 -->
+            <TextBlock
+                Margin="0,16,0,8"
+                FontSize="20"
+                FontWeight="SemiBold"
+                Text="快捷键" />
+
+            <toolkit:SettingsCard Header="开始热键" Description="按下后立即开始自动钓鱼；点击右侧按键可修改，Esc 取消">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE768;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <Button
+                    x:Name="HotkeyStartButton"
+                    Click="HotkeyStart_Click"
+                    Content="1"
+                    FontFamily="Consolas"
+                    MinWidth="96" />
+            </toolkit:SettingsCard>
+
+            <toolkit:SettingsCard Header="停止热键" Description="按下后立即停止脚本并松开所有按键">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE71A;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <Button
+                    x:Name="HotkeyStopButton"
+                    Click="HotkeyStop_Click"
+                    Content="2"
+                    FontFamily="Consolas"
+                    MinWidth="96" />
+            </toolkit:SettingsCard>
+
+            <!-- 房间时间延续 -->
+            <TextBlock
+                Margin="0,16,0,8"
+                FontSize="20"
+                FontWeight="SemiBold"
+                Text="房间时间延续" />
+
+            <toolkit:SettingsCard Header="延续次数" Description="0 = 不延续（弹窗出现即停止脚本）；-1 = 无限延续">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE823;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <NumberBox
+                        x:Name="ExtendCountBox"
+                        Width="150"
+                        LargeChange="10"
+                        Maximum="9999"
+                        Minimum="-1"
+                        SmallChange="1"
+                        SpinButtonPlacementMode="Inline"
+                        ValueChanged="ExtendCountBox_ValueChanged" />
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        FontSize="12"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="次" />
+                </StackPanel>
+            </toolkit:SettingsCard>
+
+            <Border
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="4"
+                Padding="16,12">
+                <StackPanel Spacing="10">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon
+                            Grid.Column="0"
+                            VerticalAlignment="Center"
+                            FontSize="16"
+                            Glyph="&#xE722;" />
+                        <StackPanel
+                            Grid.Column="1"
+                            VerticalAlignment="Center"
+                            Spacing="2">
+                            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="提示截图" />
+                            <TextBlock
+                                FontSize="12"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Text="房间到时间后弹出的提示框；脚本会把鼠标移到「是」并点击"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Grid>
+                    <Border
+                        Width="320"
+                        Height="180"
+                        HorizontalAlignment="Left"
+                        Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6">
+                        <Image
+                            x:Name="ExtendImage"
+                            Margin="1"
+                            Stretch="Uniform" />
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- 识别区域 -->
+            <TextBlock
+                Margin="0,16,0,8"
+                FontSize="20"
+                FontWeight="SemiBold"
+                Text="识别区域" />
+
+            <toolkit:SettingsCard Header="识别框" Description="游戏需以无边框或窗口化运行；识别框按比例保存，换分辨率自动适配">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE7A8;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Click="RoiEdit_Click" Content="打开调试识别框" Style="{StaticResource AccentButtonStyle}" />
+                    <Button Click="RoiReset_Click" Content="恢复默认区域" />
+                </StackPanel>
+            </toolkit:SettingsCard>
+
+            <TextBlock
+                x:Name="SavedHint"
+                Margin="4,12,0,8"
+                FontSize="12"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Text="修改后自动保存" />
+        </StackPanel>
+    </ScrollViewer>
+</Page>

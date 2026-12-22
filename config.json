@@ -1,0 +1,91 @@
+{
+  "cast_ms": 900,
+  "wait_bite_timeout_s": 60.0,
+  "reel_timeout_s": 40.0,
+  "catch_wait_ms": 1500,
+  "poll_interval_ms": 200,
+  "hotkey_start": "1",
+  "hotkey_stop": "2",
+  "extend_count": 0,
+  "verify_bottom_hint": true,
+  "sound_pc": true,
+  "debug": false,
+  "tension_enabled": true,
+  "tension_min": 0,
+  "tension_max": 21,
+  "roi": {
+    "exclaim": [
+      0.4,
+      0.33,
+      0.6,
+      0.58
+    ],
+    "catch_banner": [
+      0.3,
+      0.02,
+      0.7,
+      0.2
+    ],
+    "sys_msg": [
+      0.25,
+      0.27,
+      0.75,
+      0.36
+    ],
+    "extend_dialog": [
+      0.36,
+      0.33,
+      0.64,
+      0.6
+    ],
+    "bottom_hint": [
+      0.35,
+      0.74,
+      0.65,
+      0.97
+    ]
+  },
+  "keywords": {
+    "bucket_full": [
+      "鱼桶满了",
+      "鱼桶满",
+      "桶满"
+    ],
+    "no_bait": [
+      "鱼饵不足",
+      "鱼饵不够",
+      "没有鱼饵"
+    ],
+    "escaped": [
+      "逃跑了",
+      "逃跑",
+      "张力爆表",
+      "没有及时收线",
+      "跑了"
+    ],
+    "caught": [
+      "钓到了",
+      "钓到"
+    ],
+    "extend": [
+      "延长",
+      "本局游戏将"
+    ],
+    "yes": [
+      "是"
+    ],
+    "hint_charge": [
+      "蓄力"
+    ],
+    "hint_reel": [
+      "收线",
+      "结束钓鱼"
+    ],
+    "hint_collect": [
+      "收起"
+    ],
+    "hint_casting": [
+      "抛竿"
+    ]
+  }
+}

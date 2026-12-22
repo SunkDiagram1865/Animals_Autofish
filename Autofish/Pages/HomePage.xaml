@@ -1,0 +1,355 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Autofish.Pages.HomePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <ScrollViewer
+        Padding="28,20,28,24"
+        HorizontalScrollBarVisibility="Disabled"
+        HorizontalScrollMode="Disabled"
+        VerticalScrollBarVisibility="Auto"
+        VerticalScrollMode="Auto">
+        <StackPanel Spacing="18">
+
+            <!-- 页头：只保留自定义标题栏上的运行状态；「清除全部」放在全局位置，作用于整页统计 -->
+            <Grid>
+                <StackPanel>
+                    <TextBlock
+                        FontSize="24"
+                        FontWeight="SemiBold"
+                        Text="主页总览" />
+                    <TextBlock
+                        Margin="0,4,0,0"
+                        FontSize="12"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="脚本控制与钓鱼统计" />
+                </StackPanel>
+                <Button
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Center"
+                    Padding="12,6"
+                    Click="ClearStats_Click"
+                    Content="清除全部"
+                    FontSize="12" />
+            </Grid>
+
+            <!-- 顶部控制区：开始与停止各占整行（横向等宽），停止按钮厚度略薄；检测/识别框各半宽 -->
+            <Grid ColumnSpacing="12" RowSpacing="10">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Button
+                    x:Name="StartButton"
+                    Grid.Row="0"
+                    Grid.Column="0"
+                    Grid.ColumnSpan="4"
+                    Height="60"
+                    HorizontalAlignment="Stretch"
+                    Click="StartButton_Click"
+                    Content="▶ 开始脚本　1"
+                    FontSize="17"
+                    FontWeight="SemiBold"
+                    IsEnabled="False"
+                    Style="{StaticResource AccentButtonStyle}" />
+                <Button
+                    x:Name="StopButton"
+                    Grid.Row="1"
+                    Grid.Column="0"
+                    Grid.ColumnSpan="4"
+                    Height="48"
+                    HorizontalAlignment="Stretch"
+                    Click="StopButton_Click"
+                    Content="■ 停止　2"
+                    FontSize="15"
+                    IsEnabled="False" />
+                <Button
+                    Grid.Row="2"
+                    Grid.Column="0"
+                    Grid.ColumnSpan="2"
+                    Height="40"
+                    HorizontalAlignment="Stretch"
+                    Click="RefreshWindows_Click"
+                    Content="检测窗口" />
+                <Button
+                    Grid.Row="2"
+                    Grid.Column="2"
+                    Grid.ColumnSpan="2"
+                    Height="40"
+                    HorizontalAlignment="Stretch"
+                    Click="RoiButton_Click"
+                    Content="识别框" />
+            </Grid>
+
+            <!-- 主区：严格两栏。左栏 1 实时概率 2 游戏窗口 3 最近钓到；右栏 1 运行概览 2 品质统计 -->
+            <Grid ColumnSpacing="18">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- 左栏 -->
+                <StackPanel Grid.Column="0" Spacing="12">
+                    <Border
+                        Padding="20,16"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8">
+                        <StackPanel Spacing="10">
+                            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="实时概率" />
+                            <TextBlock
+                                x:Name="ProbText"
+                                FontSize="13"
+                                Text="标准 0.0%　非凡 0.0%　稀有 0.0%　史诗 0.0%　传奇 0.0%"
+                                TextWrapping="Wrap" />
+                            <TextBlock
+                                FontSize="12"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Text="按本次运行的品质分布实时计算"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border
+                        Padding="16,12"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8">
+                        <StackPanel Spacing="6">
+                            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="游戏窗口" />
+                            <TextBlock
+                                x:Name="GameWindowText"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Text="未检测"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border
+                        Padding="16,12"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8">
+                        <StackPanel Spacing="8">
+                            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="最近钓到" />
+                            <TextBlock x:Name="LastCatchText" Text="还没有钓到鱼" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock
+                        FontSize="12"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="流程：长按抛竿 → 黄色感叹号长按收竿 → 「你钓到了」松开并点按收鱼 → 再抛竿；逃跑自动重抛；鱼桶满/鱼饵不足自动暂停并弹窗提醒。"
+                        TextWrapping="Wrap" />
+                </StackPanel>
+
+                <!-- 右栏：运行概览与品质统计完全同款（同 Border、同标题、同 5 列大数字、同 MinHeight） -->
+                <StackPanel Grid.Column="1" Spacing="12">
+                    <Border
+                        MinHeight="160"
+                        Padding="20,16"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8">
+                        <Grid RowSpacing="16">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="运行概览" />
+                            <Grid Grid.Row="1" VerticalAlignment="Center" ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" HorizontalAlignment="Center" Spacing="4">
+                                    <TextBlock
+                                        x:Name="KpiCastsText"
+                                        HorizontalAlignment="Center"
+                                        FontSize="28"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource KpiBlueBrush}"
+                                        Text="0" />
+                                    <TextBlock
+                                        HorizontalAlignment="Center"
+                                        FontSize="12"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Text="抛竿" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" HorizontalAlignment="Center" Spacing="4">
+                                    <TextBlock
+                                        x:Name="KpiBitesText"
+                                        HorizontalAlignment="Center"
+                                        FontSize="28"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource KpiAccentBrush}"
+                                        Text="0" />
+                                    <TextBlock
+                                        HorizontalAlignment="Center"
+                                        FontSize="12"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Text="上钩" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" HorizontalAlignment="Center" Spacing="4">
+                                    <TextBlock
+                                        x:Name="KpiCaughtText"
+                                        HorizontalAlignment="Center"
+                                        FontSize="28"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource KpiGreenBrush}"
+                                        Text="0" />
+                                    <TextBlock
+                                        HorizontalAlignment="Center"
+                                        FontSize="12"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Text="钓到" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="3" HorizontalAlignment="Center" Spacing="4">
+                                    <TextBlock
+                                        x:Name="KpiEscapedText"
+                                        HorizontalAlignment="Center"
+                                        FontSize="28"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource KpiAmberBrush}"
+                                        Text="0" />
+                                    <TextBlock
+                                        HorizontalAlignment="Center"
+                                        FontSize="12"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Text="跑掉" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="4" HorizontalAlignment="Center" Spacing="4">
+                                    <TextBlock
+                                        x:Name="KpiExtendedText"
+                                        HorizontalAlignment="Center"
+                                        FontSize="28"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource KpiPurpleBrush}"
+                                        Text="0" />
+                                    <TextBlock
+                                        HorizontalAlignment="Center"
+                                        FontSize="12"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Text="延长" />
+                                </StackPanel>
+                            </Grid>
+                        </Grid>
+                    </Border>
+
+                    <Border
+                        MinHeight="160"
+                        Padding="20,16"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8">
+                        <Grid RowSpacing="16">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="品质统计" />
+                            <Grid Grid.Row="1" VerticalAlignment="Center" ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" HorizontalAlignment="Center" Spacing="4">
+                                    <TextBlock
+                                        x:Name="QCount0Text"
+                                        HorizontalAlignment="Center"
+                                        FontSize="28"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource Quality0Brush}"
+                                        Text="0" />
+                                    <TextBlock
+                                        HorizontalAlignment="Center"
+                                        FontSize="12"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Text="标准 51%" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" HorizontalAlignment="Center" Spacing="4">
+                                    <TextBlock
+                                        x:Name="QCount1Text"
+                                        HorizontalAlignment="Center"
+                                        FontSize="28"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource Quality1Brush}"
+                                        Text="0" />
+                                    <TextBlock
+                                        HorizontalAlignment="Center"
+                                        FontSize="12"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Text="非凡 23%" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" HorizontalAlignment="Center" Spacing="4">
+                                    <TextBlock
+                                        x:Name="QCount2Text"
+                                        HorizontalAlignment="Center"
+                                        FontSize="28"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource Quality2Brush}"
+                                        Text="0" />
+                                    <TextBlock
+                                        HorizontalAlignment="Center"
+                                        FontSize="12"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Text="稀有 16%" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="3" HorizontalAlignment="Center" Spacing="4">
+                                    <TextBlock
+                                        x:Name="QCount3Text"
+                                        HorizontalAlignment="Center"
+                                        FontSize="28"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource Quality3Brush}"
+                                        Text="0" />
+                                    <TextBlock
+                                        HorizontalAlignment="Center"
+                                        FontSize="12"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Text="史诗 6%" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="4" HorizontalAlignment="Center" Spacing="4">
+                                    <TextBlock
+                                        x:Name="QCount4Text"
+                                        HorizontalAlignment="Center"
+                                        FontSize="28"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource Quality4Brush}"
+                                        Text="0" />
+                                    <TextBlock
+                                        HorizontalAlignment="Center"
+                                        FontSize="12"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Text="传奇 4%" />
+                                </StackPanel>
+                            </Grid>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

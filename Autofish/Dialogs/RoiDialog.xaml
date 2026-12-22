@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentDialog
+    x:Class="Autofish.Dialogs.RoiDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <!-- 宽度用 ContentDialogMaxWidth 资源键（只限制内部边框），保证对话框在窗口中居中；
+         不要设 MaxWidth 属性，否则 Popup 内会左对齐 -->
+    <ContentDialog.Resources>
+        <x:Double x:Key="ContentDialogMaxWidth">460</x:Double>
+    </ContentDialog.Resources>
+
+    <Grid RowSpacing="14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- 标题 / 副标题 -->
+        <StackPanel Grid.Row="0" Spacing="4">
+            <TextBlock
+                HorizontalAlignment="Center"
+                FontSize="20"
+                FontWeight="SemiBold"
+                Text="识别框调试" />
+            <TextBlock
+                x:Name="WindowSizeText"
+                HorizontalAlignment="Center"
+                FontSize="12"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Text="游戏窗口 —" />
+        </StackPanel>
+
+        <!-- 说明 -->
+        <TextBlock
+            Grid.Row="1"
+            FontSize="12"
+            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+            Text="在游戏画面上：拖动方框 = 移动，拖动小方块 = 缩放。坐标按游戏窗口比例保存，换分辨率自动适配。"
+            TextWrapping="Wrap" />
+
+        <!-- 5 个区域卡片（可滚动） -->
+        <ScrollViewer
+            Grid.Row="2"
+            MaxHeight="360"
+            HorizontalScrollBarVisibility="Disabled"
+            VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="CardsPanel" Spacing="10" />
+        </ScrollViewer>
+
+        <Border Grid.Row="3" />
+
+        <!-- 底部三按钮 -->
+        <Grid Grid.Row="4" ColumnSpacing="10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Button
+                x:Name="SaveButton"
+                Grid.Column="0"
+                HorizontalAlignment="Stretch"
+                Click="Save_Click"
+                Content="保存并关闭"
+                Style="{StaticResource AccentButtonStyle}" />
+            <Button
+                x:Name="CancelButton"
+                Grid.Column="1"
+                HorizontalAlignment="Stretch"
+                Click="Cancel_Click"
+                Content="取消" />
+            <Button
+                x:Name="ResetButton"
+                Grid.Column="2"
+                HorizontalAlignment="Stretch"
+                Click="Reset_Click"
+                Content="恢复默认" />
+        </Grid>
+    </Grid>
+</ContentDialog>

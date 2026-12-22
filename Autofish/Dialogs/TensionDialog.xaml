@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentDialog
+    x:Class="Autofish.Dialogs.TensionDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    Title="指针范围"
+    CloseButtonText="取消"
+    DefaultButton="Primary"
+    PrimaryButtonText="保存">
+
+    <ContentDialog.Resources>
+        <x:Double x:Key="ContentDialogMaxWidth">760</x:Double>
+    </ContentDialog.Resources>
+
+    <StackPanel Spacing="12">
+        <TextBlock
+            FontSize="12"
+            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+            Text="两种调整方式：在示意图上拖动弧线上的两个圆点，或拖动下方的两个滑块（左 / 右），两者实时同步。"
+            TextWrapping="Wrap" />
+
+        <Border
+            Width="640"
+            Height="360"
+            HorizontalAlignment="Left"
+            Background="#0B0F14"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="6">
+            <Grid>
+                <Image
+                    x:Name="BgImage"
+                    Width="640"
+                    Height="360"
+                    Stretch="Uniform" />
+                <Canvas
+                    x:Name="OverlayCanvas"
+                    Width="640"
+                    Height="360"
+                    Background="Transparent"
+                    PointerCanceled="Overlay_PointerReleased"
+                    PointerCaptureLost="Overlay_PointerReleased"
+                    PointerMoved="Overlay_PointerMoved"
+                    PointerPressed="Overlay_PointerPressed"
+                    PointerReleased="Overlay_PointerReleased" />
+                <TextBlock
+                    x:Name="BgMissingText"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Foreground="#F87171"
+                    Text="背景图读取失败"
+                    Visibility="Collapsed" />
+            </Grid>
+        </Border>
+
+        <TextBlock
+            x:Name="RangeText"
+            FontFamily="Consolas"
+            FontSize="15"
+            FontWeight="Bold"
+            Text="左 0% · 右 21%" />
+
+        <TextBlock
+            x:Name="WarnText"
+            FontSize="12"
+            Foreground="#F59E0B"
+            TextWrapping="Wrap" />
+
+        <!-- 左右拉动条：与示意图上的圆点拖拽双向同步 -->
+        <Grid ColumnSpacing="10" RowSpacing="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="44" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <TextBlock VerticalAlignment="Center" FontSize="13" Text="左" />
+            <Slider
+                x:Name="LoSlider"
+                Grid.Column="1"
+                Minimum="0"
+                Maximum="99"
+                StepFrequency="1"
+                ValueChanged="LoSlider_ValueChanged" />
+            <TextBlock
+                x:Name="LoSliderText"
+                Grid.Column="2"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Center"
+                FontFamily="Consolas"
+                FontSize="13"
+                Text="0%" />
+
+            <TextBlock
+                Grid.Row="1"
+                VerticalAlignment="Center"
+                FontSize="13"
+                Text="右" />
+            <Slider
+                x:Name="HiSlider"
+                Grid.Row="1"
+                Grid.Column="1"
+                Minimum="0"
+                Maximum="100"
+                StepFrequency="1"
+                ValueChanged="HiSlider_ValueChanged" />
+            <TextBlock
+                x:Name="HiSliderText"
+                Grid.Row="1"
+                Grid.Column="2"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Center"
+                FontFamily="Consolas"
+                FontSize="13"
+                Text="21%" />
+        </Grid>
+    </StackPanel>
+</ContentDialog>

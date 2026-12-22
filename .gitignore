@@ -1,0 +1,41 @@
+# ---- 构建产物 ----
+Autofish/bin/
+Autofish/obj/
+Autofish/publish/
+Autofish/publish_stage*/
+Autofish/backup/
+WinUI/dist/
+WinUI/obj/
+WinUI/engine/obj/
+WinUI/engine/*.obj
+WinUI/models/
+WinUI/build/
+installer/payload/
+installer/*.exe
+
+# ---- 二进制 / 中间文件 ----
+*.exe
+*.dll
+*.pdb
+*.obj
+*.lib
+*.exp
+*.ilk
+*.pyc
+*.onnx
+*.zip
+__pycache__/
+
+# ---- 运行时数据（首次启动自动生成，不入库）----
+logs/
+*.log
+crash.log
+prefs.json
+
+# ---- 本机 / 编辑器 / 工作区元数据 ----
+.workbuddy/
+.vs/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

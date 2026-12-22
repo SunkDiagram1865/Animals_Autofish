@@ -1,0 +1,675 @@
+using System;
+using System.IO;
+using System.Text;
+using System.Text.Json.Nodes;
+using System.Threading.Tasks;
+using Autofish.Dialogs;
+using Autofish.Models;
+using Autofish.Pages;
+using Autofish.Services;
+using Microsoft.UI;
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Windows.Graphics;
+using WinRT.Interop;
+
+namespace Autofish;
+
+public sealed partial class MainWindow : Window
+{
+    private readonly AppStore _store = AppStore.Instance;
+    private readonly DispatcherQueue _dq;
+    private readonly DispatcherQueueTimer _toastTimer;
+
+    private string _appliedBackdrop = "";
+    private string _appliedTheme = "\u0000";
+    private bool _selfTestMode;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+
+        Title = $"{AppDefaults.AppTitle} {AppDefaults.AppVersion}";
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(AppTitleBar);
+
+        _dq = DispatcherQueue.GetForCurrentThread();
+        _store.Attach(_dq);
+        _store.Changed += OnStoreChanged;
+        _store.ToastRequested += OnToastRequested;
+        _store.MinimizeRequested += OnMinimizeRequested;
+
+        _toastTimer = _dq.CreateTimer();
+        _toastTimer.IsRepeating = false;
+        _toastTimer.Interval = TimeSpan.FromMilliseconds(2600);
+        _toastTimer.Tick += (_, _) => ToastBar.IsOpen = false;
+
+        InitWindow();
+        ApplyPrefs();
+
+        RootGrid.Loaded += async (_, _) =>
+        {
+            ApplyPrefs();
+            if (NavView.SelectedItem == null) NavView.SelectedItem = HomeItem;
+            await _store.InitializeAsync();
+            ApplyPrefs();
+            UpdateStatus();
+
+            if (ArgValue("selftest") == "1")
+            {
+                await RunSelfTestAsync();
+                return;
+            }
+            ApplyStartupArgs();
+        };
+
+        Closed += (_, _) =>
+        {
+            _store.Changed -= OnStoreChanged;
+            _store.ToastRequested -= OnToastRequested;
+            _store.MinimizeRequested -= OnMinimizeRequested;
+            _store.Shutdown();
+        };
+    }
+
+    private void InitWindow()
+    {
+        try
+        {
+            var hwnd = WindowNative.GetWindowHandle(this);
+            var windowId = Win32Interop.GetWindowIdFromWindow(hwnd);
+            var appWindow = AppWindow.GetFromWindowId(windowId);
+            appWindow.Resize(new SizeInt32(1180, 800));
+            var workArea = DisplayArea.GetFromWindowId(windowId, DisplayAreaFallback.Primary).WorkArea;
+            appWindow.Move(new PointInt32(
+                workArea.X + Math.Max(0, (workArea.Width - 1180) / 2),
+                workArea.Y + Math.Max(0, (workArea.Height - 800) / 2)));
+            appWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+            var ico = AppPaths.FindAsset("icon.ico");
+            if (ico != null) appWindow.SetIcon(ico);
+        }
+        catch
+        {
+            // 窗口尺寸/图标设置失败不影响运行
+        }
+    }
+
+    private void ApplyPrefs()
+    {
+        var backdrop = _store.BackdropPref;
+        if (backdrop != _appliedBackdrop)
+        {
+            _appliedBackdrop = backdrop;
+            ApplyBackdrop(backdrop);
+        }
+
+        var theme = _store.ThemePref;
+        if (theme != _appliedTheme)
+        {
+            _appliedTheme = theme;
+            ApplyTheme(theme);
+        }
+    }
+
+    private void ApplyBackdrop(string pref)
+    {
+        try
+        {
+            SystemBackdrop = pref == "acrylic" ? new DesktopAcrylicBackdrop() : new MicaBackdrop();
+        }
+        catch
+        {
+            // 材质设置失败时保持当前材质
+        }
+    }
+
+    private void ApplyTheme(string pref)
+    {
+        RootGrid.RequestedTheme = pref switch
+        {
+            "light" => ElementTheme.Light,
+            "dark" => ElementTheme.Dark,
+            _ => ElementTheme.Default
+        };
+
+        bool dark = pref switch
+        {
+            "light" => false,
+            "dark" => true,
+            _ => Application.Current.RequestedTheme == ApplicationTheme.Dark
+        };
+        ThemeState.Dark = dark;
+        ApplyCaptionTheme(dark);
+    }
+
+    private void ApplyCaptionTheme(bool dark)
+    {
+        try
+        {
+            var bar = AppWindow.TitleBar;
+            var foreground = dark ? Colors.White : Colors.Black;
+            bar.ButtonForegroundColor = foreground;
+            bar.ButtonHoverForegroundColor = foreground;
+            bar.ButtonHoverBackgroundColor = dark
+                ? Windows.UI.Color.FromArgb(24, 255, 255, 255)
+                : Windows.UI.Color.FromArgb(24, 0, 0, 0);
+            bar.ButtonBackgroundColor = Colors.Transparent;
+            bar.ButtonInactiveBackgroundColor = Colors.Transparent;
+        }
+        catch
+        {
+            // 忽略标题栏配色异常
+        }
+    }
+
+    private void UpdateStatus()
+    {
+        // 引擎暂停（鱼桶满 / 鱼饵不足）时 running=false，但状态是「已暂停」而非「已停止」
+        bool paused = _store.StateText == "已暂停";
+        StatusText.Text = paused ? "已暂停" : (_store.Running ? "运行中" : "已停止");
+        var color = paused
+            ? (ThemeState.Dark ? Windows.UI.Color.FromArgb(255, 0xE3, 0xA0, 0x3B) : Windows.UI.Color.FromArgb(255, 0xB2, 0x6A, 0x00))
+            : _store.Running
+                ? (ThemeState.Dark ? Windows.UI.Color.FromArgb(255, 0x6C, 0xCB, 0x5F) : Windows.UI.Color.FromArgb(255, 0x0E, 0x70, 0x0E))
+                : (ThemeState.Dark ? Windows.UI.Color.FromArgb(255, 0x9C, 0xA3, 0xAF) : Windows.UI.Color.FromArgb(255, 0x6B, 0x72, 0x80));
+        StatusDot.Fill = new SolidColorBrush(color);
+    }
+
+    private void OnStoreChanged()
+    {
+        ApplyPrefs();
+        UpdateStatus();
+    }
+
+    private void OnToastRequested(string message, ToastKind kind)
+    {
+        _dq.TryEnqueue(() =>
+        {
+            ToastBar.Severity = kind switch
+            {
+                ToastKind.Success => InfoBarSeverity.Success,
+                ToastKind.Error => InfoBarSeverity.Error,
+                _ => InfoBarSeverity.Informational
+            };
+            ToastBar.Message = message;
+            ToastBar.IsOpen = true;
+            _toastTimer.Stop();
+            _toastTimer.Start();
+        });
+    }
+
+    private void OnMinimizeRequested()
+    {
+        // 自检只验证请求次数与时机，不真的最小化窗口（避免影响后续断言与抓图）
+        if (_selfTestMode) return;
+        _dq.TryEnqueue(() =>
+        {
+            try
+            {
+                if (AppWindow.Presenter is OverlappedPresenter presenter) presenter.Minimize();
+            }
+            catch
+            {
+                // 忽略最小化失败
+            }
+        });
+    }
+
+    private void AppTitleBar_PaneToggleRequested(TitleBar sender, object args)
+    {
+        NavView.IsPaneOpen = !NavView.IsPaneOpen;
+    }
+
+    private void NavView_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (NavView.SelectedItem == null) NavView.SelectedItem = HomeItem;
+    }
+
+    private void NavView_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    {
+        Type? page = null;
+        if (args.IsSettingsSelected)
+        {
+            page = typeof(SettingsPage);
+        }
+        else if (args.SelectedItem is NavigationViewItem { Tag: string tag })
+        {
+            page = tag switch
+            {
+                "home" => typeof(HomePage),
+                "stats" => typeof(StatsPage),
+                "console" => typeof(ConsolePage),
+                "settings" => typeof(SettingsPage),
+                _ => null
+            };
+        }
+
+        if (page != null && ContentFrame.CurrentSourcePageType != page)
+            ContentFrame.Navigate(page);
+    }
+
+    // ==================== 测试/验收入口（--goto / --theme / --dialog / --selftest） ====================
+
+    private static string ArgValue(string key)
+    {
+        foreach (var arg in Environment.GetCommandLineArgs())
+        {
+            if (arg.StartsWith("--" + key + "=", StringComparison.OrdinalIgnoreCase))
+                return arg[(key.Length + 3)..];
+        }
+        return "";
+    }
+
+    private void ApplyStartupArgs()
+    {
+        var go = ArgValue("goto");
+        if (!string.IsNullOrEmpty(go))
+        {
+            switch (go)
+            {
+                case "stats": NavView.SelectedItem = StatsItem; break;
+                case "console": NavView.SelectedItem = ConsoleItem; break;
+                case "settings": NavView.SelectedItem = SettingsItem; break;
+                default: NavView.SelectedItem = HomeItem; break;
+            }
+        }
+
+        var theme = ArgValue("theme");
+        if (theme == "light" || theme == "dark") ApplyTheme(theme);
+
+        var dialog = ArgValue("dialog");
+        if (!string.IsNullOrEmpty(dialog)) _ = OpenTestDialogAsync(dialog);
+
+        var scroll = ArgValue("scroll");
+        if (scroll == "bottom" || scroll == "theme") _ = ScrollSettingsForShotAsync(scroll);
+
+        if (ArgValue("collapse") == "1") _ = CollapsePaneForTestAsync();
+
+        var history = ArgValue("history");
+        if (!string.IsNullOrEmpty(history)) _ = ShowHistoryForShotAsync(history);
+    }
+
+    private async Task ShowHistoryForShotAsync(string kind)
+    {
+        // 截图辅助：冷启动时 Frame 导航与页面加载可能晚于固定 1.5s 延迟，
+        // 改为轮询等待目标页面就绪（最多约 10s），避免拍到实时页。
+        for (var i = 0; i < 25; i++)
+        {
+            await Task.Delay(400);
+            try
+            {
+                if (kind == "console" && ContentFrame.Content is ConsolePage cp)
+                {
+                    var files = _store.ListLogHistory("bot_");
+                    if (files.Count > 0) { cp.TestShowHistory(files[0].Name); return; }
+                }
+                else if (kind == "stats" && ContentFrame.Content is StatsPage sp)
+                {
+                    var files = _store.ListLogHistory("fish_stats");
+                    if (files.Count > 0) { sp.TestShowHistory(files[0].Name); return; }
+                }
+            }
+            catch
+            {
+                // 仅截图辅助，忽略并继续等待
+            }
+        }
+    }
+
+    private async Task CollapsePaneForTestAsync()
+    {
+        await Task.Delay(1200);
+        try { NavView.IsPaneOpen = false; } catch { }
+    }
+
+    private void LogLayout(System.Text.StringBuilder log, string tag)
+    {
+        try
+        {
+            var p = ContentFrame.TransformToVisual(RootGrid).TransformPoint(new Windows.Foundation.Point(0, 0));
+            log.AppendLine($"{DateTime.Now:HH:mm:ss.fff} layout[{tag}] paneOpen={NavView.IsPaneOpen} displayMode={NavView.DisplayMode} navW={NavView.ActualWidth:0} navH={NavView.ActualHeight:0} frameW={ContentFrame.ActualWidth:0} frameX={p.X:0} frameY={p.Y:0} rootW={RootGrid.ActualWidth:0} openLen={NavView.OpenPaneLength} compactLen={NavView.CompactPaneLength} pageW={(ContentFrame.Content as FrameworkElement)?.ActualWidth:0}");
+        }
+        catch (Exception ex)
+        {
+            log.AppendLine("layout log failed: " + ex.Message);
+        }
+    }
+
+    private async Task ScrollSettingsForShotAsync(string mode)
+    {
+        await Task.Delay(800);
+        try
+        {
+            if (ContentFrame.Content is not SettingsPage page) return;
+            if (mode == "theme") page.BringThemeIntoView();
+            else page.ScrollToBottom();
+        }
+        catch
+        {
+            // 仅截图辅助，忽略异常
+        }
+    }
+
+    private async Task OpenTestDialogAsync(string kind)
+    {
+        await Task.Delay(500);
+        try
+        {
+            ContentDialog dialog = kind switch
+            {
+                "tension" => new TensionDialog(
+                    JsonHelpers.GetInt(_store.Config, "tension_min", 0),
+                    JsonHelpers.GetInt(_store.Config, "tension_max", 21)),
+                "roi" => new RoiDialog(_store.Config),
+                _ => new HotkeyDialog("start", JsonHelpers.GetString(_store.Config, "hotkey_start", "1"))
+            };
+            if (dialog is TensionDialog tension && ArgValue("tensionrange") is { Length: > 0 } range)
+            {
+                var parts = range.Split(',');
+                if (parts.Length == 2 && int.TryParse(parts[0], out int tLo) && int.TryParse(parts[1], out int tHi))
+                {
+                    tension.TestDragTo("lo", tLo);
+                    tension.TestDragTo("hi", tHi);
+                }
+            }
+            if (dialog is RoiDialog roiDialog)
+            {
+                // 与「识别框」按钮一致：打开面板时在游戏窗口上显示彩色识别框，关闭时收起
+                var (ovActive, ovMsg) = await _store.EnableRoiOverlayAsync();
+                bool forceRoi = ArgValue("forceroi") is { Length: > 0 };
+                try
+                {
+                    File.WriteAllText(Path.Combine(AppPaths.ExeDir, "autofish_dialog.log"),
+                        $"dialog=roi overlay_active={ovActive} message={ovMsg} force={forceRoi} shown={ovActive || forceRoi}\n", Encoding.UTF8);
+                }
+                catch { /* 诊断日志失败忽略 */ }
+                if (!ovActive && !forceRoi)
+                {
+                    // 未检测到游戏窗口时不显示「识别框调试」（--forceroi=1 仅供截图自检）
+                    _store.ShowToast(string.IsNullOrEmpty(ovMsg) ? "未检测到游戏窗口，请先启动游戏并点击「检测窗口」" : ovMsg,
+                        ToastKind.Info, 2600);
+                    return;
+                }
+                dialog.XamlRoot = RootGrid.XamlRoot;
+                try { await dialog.ShowAsync(); }
+                finally { await _store.SetRoiOverlayAsync(false); }
+                return;
+            }
+            dialog.XamlRoot = RootGrid.XamlRoot;
+            await dialog.ShowAsync();
+        }
+        catch
+        {
+            // 测试弹窗异常不影响主流程
+        }
+    }
+
+    private async Task RunSelfTestAsync()
+    {
+        var log = new StringBuilder();
+        void L(string s) => log.AppendLine($"{DateTime.Now:HH:mm:ss.fff} {s}");
+        _selfTestMode = true;
+        try
+        {
+            L("SELFTEST_BEGIN");
+            L($"title={Title}");
+            L($"engine_offline={_store.Offline} dataDir={_store.DataDir}");
+            L($"state running={_store.Running} state={_store.StateText} gameWindow={_store.GameWindow} logs={_store.LogLines.Count}");
+            L($"config cast_ms={JsonHelpers.GetInt(_store.Config, "cast_ms", -1)} hotkey={JsonHelpers.GetString(_store.Config, "hotkey_start", "?")}/{JsonHelpers.GetString(_store.Config, "hotkey_stop", "?")}");
+            L($"prefs backdrop={_store.BackdropPref} theme={_store.ThemePref}");
+            L($"titlebar_style=0x{WindowStyleHex():X8}");
+
+            foreach (var (name, item) in new[] { ("home", HomeItem), ("stats", StatsItem), ("console", ConsoleItem) })
+            {
+                NavView.SelectedItem = item;
+                await Task.Delay(350);
+                L($"page={name} current={ContentFrame.CurrentSourcePageType?.Name}");
+                if (name == "stats" && ContentFrame.Content is StatsPage spHdr)
+                {
+                    L($"stats_header {spHdr.HeaderSnapshot()}");
+                    // 无变化不重建：跨两次 1.5s 轮询，ItemsSource 重建次数应为 0（否则就是「1 秒闪一下」）
+                    int rb0 = spHdr.RowsRebuildCount;
+                    await Task.Delay(3400);
+                    L($"stats_no_flicker rebuilds={spHdr.RowsRebuildCount - rb0} rows={_store.FishRows.Count}");
+                }
+            }
+            NavView.SelectedItem = SettingsItem;
+            await Task.Delay(350);
+            L($"page=settings current={ContentFrame.CurrentSourcePageType?.Name}");
+            if (ContentFrame.Content is SettingsPage settingsPage)
+            {
+                L($"settings_scrollable={settingsPage.ScrollableHeight:0}");
+                L($"extend_image_loaded={settingsPage.HasExtendImage}");
+                settingsPage.ScrollToBottom();
+                await Task.Delay(350);
+                L($"settings_scrolled={settingsPage.VerticalOffset:0}");
+
+                // 外观主题下拉框往返测试（结束后恢复原选择）
+                string origTheme = _store.ThemePref;
+                settingsPage.TestSelectTheme("light");
+                await Task.Delay(350);
+                L($"theme_combo=light pref={_store.ThemePref} dark_state={ThemeState.Dark} requested={RootGrid.RequestedTheme}");
+                settingsPage.TestSelectTheme("dark");
+                await Task.Delay(350);
+                L($"theme_combo=dark pref={_store.ThemePref} dark_state={ThemeState.Dark} requested={RootGrid.RequestedTheme}");
+                settingsPage.TestSelectTheme(string.IsNullOrEmpty(origTheme) ? "system" : origTheme);
+                await Task.Delay(350);
+                L($"theme_combo=restored pref={_store.ThemePref}");
+            }
+
+            // 配置读写往返（写回当前值，不改动用户配置）
+            int castMs = JsonHelpers.GetInt(_store.Config, "cast_ms", 900);
+            await _store.SaveConfigAsync(new System.Text.Json.Nodes.JsonObject { ["cast_ms"] = castMs }, toast: false);
+            L($"config_roundtrip cast_ms={JsonHelpers.GetInt(_store.Config, "cast_ms", -1)}");
+
+            foreach (var kind in new[] { "tension", "roi", "hotkey" })
+            {
+                ContentDialog dialog = kind switch
+                {
+                    "tension" => new TensionDialog(0, 21),
+                    "roi" => new RoiDialog(_store.Config),
+                    _ => new HotkeyDialog("start", "1")
+                };
+                dialog.XamlRoot = RootGrid.XamlRoot;
+                var op = dialog.ShowAsync();
+                await Task.Delay(400);
+                if (dialog is TensionDialog td)
+                {
+                    L($"tension_dialog image={td.HasImage} lo={td.Lo} hi={td.Hi} warn=\"{td.WarningText}\"");
+                    td.TestDragTo("hi", 60);
+                    L($"tension_drag hi->60 lo={td.Lo} hi={td.Hi}");
+                    td.TestDragTo("lo", 99);
+                    L($"tension_drag lo->99 (clamp to hi-1) lo={td.Lo} hi={td.Hi}");
+                    td.TestDragTo("lo", 5);
+                    td.TestDragTo("hi", 8);
+                    L($"tension_drag narrow lo={td.Lo} hi={td.Hi} warn=\"{td.WarningText}\"");
+                    td.TestSliderSet("hi", 70);
+                    td.TestSliderSet("lo", 10);
+                    L($"tension_slider hi->70 lo->10 {td.SliderState}");
+                    td.TestDragTo("hi", 60);
+                    L($"tension_drag hi->60 (slider follows) {td.SliderState}");
+                    td.TestSliderSet("lo", 99);
+                    L($"tension_slider lo->99 (clamp to hi-1) {td.SliderState} warn=\"{td.WarningText}\"");
+                }
+                L($"dialog={kind} shown");
+                if (dialog is RoiDialog rd)
+                {
+                    var (ovActive, ovMsg) = await _store.EnableRoiOverlayAsync();
+                    L($"roi_overlay_on active={ovActive} msg=\"{ovMsg}\"");
+                    var (ovStActive, ovStW, ovStH, ovStEdited, ovStRoi) = await _store.GetRoiOverlayAsync();
+                    L($"roi_overlay_state active={ovStActive} size={ovStW}x{ovStH} edited={ovStEdited} keys={ovStRoi.Count}");
+                    L($"roi_dialog_panel {rd.Describe()}");
+                    // 模拟在游戏画面上拖动：整体移动 + 右下把手缩放，验证状态与坐标往返
+                    bool mv = await _store.DragRoiOverlayAsync("exclaim", -1, 0.05, 0.03);
+                    bool rz = await _store.DragRoiOverlayAsync("catch_banner", 4, 0.03, 0.04);
+                    var (_, _, _, ed2, roi2) = await _store.GetRoiOverlayAsync();
+                    string ex = roi2["exclaim"]?.ToJsonString() ?? "?";
+                    string cb = roi2["catch_banner"]?.ToJsonString() ?? "?";
+                    L($"roi_drag move={mv} resize={rz} edited={ed2} exclaim={ex} catch_banner={cb}");
+                    await Task.Delay(420);
+                    L($"roi_dialog_after_drag {rd.Describe()}");
+                    string built = rd.BuildRoi().ToJsonString();
+                    L($"roi_build len={built.Length} hasExclaim={built.Contains("exclaim")}");
+                    var (ovOff, _) = await _store.SetRoiOverlayAsync(false);
+                    L($"roi_overlay_off active={ovOff}");
+                }
+                dialog.Hide();
+                try { await op; } catch { }
+                await Task.Delay(150);
+                L($"dialog={kind} closed");
+            }
+
+            // 控制台清空后跨页面保持：清空 → 切到统计页 → 回控制台仍为空
+            NavView.SelectedItem = ConsoleItem;
+            await Task.Delay(350);
+            int logsBeforeClear = _store.LogLines.Count;
+            await _store.ClearLogsAsync();
+            await Task.Delay(200);
+            string renderedAfterClear = ContentFrame.Content is ConsolePage cpClear ? cpClear.RenderedLines.ToString() : "n/a";
+            NavView.SelectedItem = StatsItem;
+            await Task.Delay(300);
+            NavView.SelectedItem = ConsoleItem;
+            await Task.Delay(350);
+            string renderedAfterReenter = ContentFrame.Content is ConsolePage cpRe ? cpRe.RenderedLines.ToString() : "n/a";
+            L($"console_clear beforeLogs={logsBeforeClear} storeLogs={_store.LogLines.Count} renderedAfterClear={renderedAfterClear} renderedAfterReenter={renderedAfterReenter}");
+
+            // 主页「清除全部」：上方运行概览 KPI 与品质统计一起归零（界面文本级验证）
+            NavView.SelectedItem = HomeItem;
+            await Task.Delay(350);
+            string homeBefore = ContentFrame.Content is HomePage hpB ? hpB.StatsSnapshot() : "n/a";
+            await _store.ClearStatsAsync();
+            await Task.Delay(350);
+            string homeAfter = ContentFrame.Content is HomePage hpA ? hpA.StatsSnapshot() : "n/a";
+            L($"home_clear_all before=[{homeBefore}] after=[{homeAfter}]");
+
+            // 「开始时最小化窗口」：热键启动由引擎改状态、C# 轮询发现 running 边沿后触发。
+            // 模拟轮询序列：首次采样不触发 → false→true 触发一次 → 持续 true 不重复 → 停止后可再次触发。
+            bool prevMinPref = JsonHelpers.GetBool(_store.Prefs, "minimize_on_start");
+            await _store.SavePrefsAsync(new JsonObject { ["minimize_on_start"] = true });
+            _store.TestResetRunningEdge();
+            int m0 = _store.MinimizeRequestCount;
+            _store.TestHandleRunningChange(true);            // 首次采样：不应触发
+            int m1 = _store.MinimizeRequestCount;
+            _store.TestHandleRunningChange(false);
+            _store.TestHandleRunningChange(true);            // 边沿：应触发 1 次
+            int m2 = _store.MinimizeRequestCount;
+            _store.TestHandleRunningChange(true);            // 持续运行：不应重复
+            int m3 = _store.MinimizeRequestCount;
+            _store.TestHandleRunningChange(false);
+            _store.TestHandleRunningChange(true);            // 再次启动：再触发 1 次
+            int m4 = _store.MinimizeRequestCount;
+            L($"minimize_hotkey firstSample={m1 - m0} edge={m2 - m1} repeatWhileRunning={m3 - m2} restart={m4 - m3} total={m4 - m0}");
+            await _store.SavePrefsAsync(new JsonObject { ["minimize_on_start"] = prevMinPref });
+            NavView.SelectedItem = ConsoleItem;
+            await Task.Delay(350);
+
+            // 查看历史记录：控制台（bot_*.log）→ 覆盖显示 → 返回当前日志
+            if (ContentFrame.Content is ConsolePage cpH)
+            {
+                var hf = _store.ListLogHistory("bot_");
+                string hn = hf.Count > 0 ? hf[0].Name : "";
+                L($"history_bot files={hf.Count} first={hn}");
+                // 历史记录弹窗（真实打开 → 条目数 → 模拟点选第一个历史文件；弹窗内不再有「当前日志」项）
+                var hdlg = new HistoryDialog(hf) { XamlRoot = RootGrid.XamlRoot };
+                var hdlgOp = hdlg.ShowAsync();
+                await Task.Delay(400);
+                L($"history_dialog shown items={hdlg.ItemCount}");
+                hdlg.TestSelect(hn);
+                try { await hdlgOp; } catch { }
+                await Task.Delay(150);
+                L($"history_dialog picked={hdlg.PickedKey}");
+                if (hn.Length > 0)
+                {
+                    cpH.TestShowHistory(hn);
+                    await Task.Delay(200);
+                    L($"history_console_viewing viewing={cpH.IsViewingHistory} rendered={cpH.RenderedLines} liveLogs={_store.LogLines.Count}");
+                    cpH.TestBackToLive();
+                    await Task.Delay(200);
+                    L($"history_console_back viewing={cpH.IsViewingHistory} rendered={cpH.RenderedLines}");
+                }
+            }
+
+            // 查看历史记录：钓鱼统计（fish_stats*）→ 覆盖显示 → 返回当前统计
+            await _store.ExportStatsAsync();
+            NavView.SelectedItem = StatsItem;
+            await Task.Delay(350);
+            if (ContentFrame.Content is StatsPage stH)
+            {
+                var sf = _store.ListLogHistory("fish_stats");
+                string sn = sf.Count > 0 ? sf[0].Name : "";
+                L($"history_stats files={sf.Count} first={sn}");
+                for (int fi = 0; fi < sf.Count && fi < 3; fi++)
+                {
+                    stH.TestShowHistory(sf[fi].Name);
+                    await Task.Delay(150);
+                    L($"history_stats_viewing file={sf[fi].Name} viewing={stH.IsViewingHistory} liveVisible={stH.LiveVisible} rows={stH.HistoryRows}");
+                }
+                if (sf.Count > 0)
+                {
+                    stH.TestBackToLive();
+                    await Task.Delay(200);
+                    L($"history_stats_back viewing={stH.IsViewingHistory} liveVisible={stH.LiveVisible}");
+                }
+            }
+
+            NavView.SelectedItem = SettingsItem;
+            await Task.Delay(350);
+
+            _store.ShowToast("自检提示", ToastKind.Info, 1500);
+            await Task.Delay(300);
+            L($"toast_open={ToastBar.IsOpen}");
+
+            // 主题切换链路（不写盘）
+            ApplyTheme("light");
+            await Task.Delay(250);
+            L($"theme_light_requested={RootGrid.RequestedTheme} dark_state={ThemeState.Dark}");
+            ApplyTheme("dark");
+            await Task.Delay(250);
+            L($"theme_dark_requested={RootGrid.RequestedTheme} dark_state={ThemeState.Dark}");
+
+            // 折叠/展开侧栏后的布局检查
+            LogLayout(log, "expanded");
+            if (ContentFrame.Content is SettingsPage sp0) L("settings_layout[expanded] " + sp0.DescribeLayout());
+            NavView.IsPaneOpen = false;
+            await Task.Delay(600);
+            LogLayout(log, "collapsed");
+            if (ContentFrame.Content is SettingsPage sp2) L("settings_layout[collapsed] " + sp2.DescribeLayout());
+            NavView.IsPaneOpen = true;
+            await Task.Delay(600);
+            LogLayout(log, "expanded_again");
+            if (ContentFrame.Content is SettingsPage sp3) L("settings_layout[expanded_again] " + sp3.DescribeLayout());
+
+            L("SELFTEST_OK");
+        }
+        catch (Exception ex)
+        {
+            L("SELFTEST_FAIL " + ex);
+        }
+        finally
+        {
+            try { File.WriteAllText(Path.Combine(AppPaths.ExeDir, "autofish_selftest.log"), log.ToString(), Encoding.UTF8); }
+            catch
+            {
+                // 程序目录不可写（例如装在 Program Files）时，自检日志落到数据目录
+                try { File.WriteAllText(Path.Combine(_store.DataDir, "autofish_selftest.log"), log.ToString(), Encoding.UTF8); } catch { }
+            }
+            Close();
+        }
+    }
+
+    private uint WindowStyleHex()
+    {
+        try
+        {
+            var hwnd = WindowNative.GetWindowHandle(this);
+            return (uint)GetWindowLongPtr(hwnd, -16).ToInt64();
+        }
+        catch { return 0; }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr GetWindowLongPtr(IntPtr hWnd, int nIndex);
+}

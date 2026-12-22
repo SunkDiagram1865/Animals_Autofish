@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Application
+    x:Class="Autofish.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+            </ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Default">
+                    <SolidColorBrush x:Key="Quality0Brush" Color="#9CA3AF" />
+                    <SolidColorBrush x:Key="Quality1Brush" Color="#6CCB5F" />
+                    <SolidColorBrush x:Key="Quality2Brush" Color="#7CC4FF" />
+                    <SolidColorBrush x:Key="Quality3Brush" Color="#B99AFF" />
+                    <SolidColorBrush x:Key="Quality4Brush" Color="#FBBF24" />
+                    <SolidColorBrush x:Key="StatusRunningBrush" Color="#6CCB5F" />
+                    <SolidColorBrush x:Key="StatusStoppedBrush" Color="#9CA3AF" />
+                    <SolidColorBrush x:Key="KpiBlueBrush" Color="#7CC4FF" />
+                    <SolidColorBrush x:Key="KpiGreenBrush" Color="#6CCB5F" />
+                    <SolidColorBrush x:Key="KpiAmberBrush" Color="#FBBF24" />
+                    <SolidColorBrush x:Key="KpiPurpleBrush" Color="#B99AFF" />
+                    <SolidColorBrush x:Key="KpiAccentBrush" Color="#60CDFF" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="Quality0Brush" Color="#6B7280" />
+                    <SolidColorBrush x:Key="Quality1Brush" Color="#0E700E" />
+                    <SolidColorBrush x:Key="Quality2Brush" Color="#0F6CBD" />
+                    <SolidColorBrush x:Key="Quality3Brush" Color="#7C3AED" />
+                    <SolidColorBrush x:Key="Quality4Brush" Color="#B45309" />
+                    <SolidColorBrush x:Key="StatusRunningBrush" Color="#0E700E" />
+                    <SolidColorBrush x:Key="StatusStoppedBrush" Color="#6B7280" />
+                    <SolidColorBrush x:Key="KpiBlueBrush" Color="#0F6CBD" />
+                    <SolidColorBrush x:Key="KpiGreenBrush" Color="#0E700E" />
+                    <SolidColorBrush x:Key="KpiAmberBrush" Color="#B45309" />
+                    <SolidColorBrush x:Key="KpiPurpleBrush" Color="#7C3AED" />
+                    <SolidColorBrush x:Key="KpiAccentBrush" Color="#005FB8" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>
