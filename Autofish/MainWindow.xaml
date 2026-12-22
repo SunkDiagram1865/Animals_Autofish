@@ -76,6 +76,11 @@
                         <FontIcon Glyph="&#xE9D2;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
+                <NavigationViewItem x:Name="DriedFishItem" Content="小鱼干统计" Tag="driedfish">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE9D9;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
                 <NavigationViewItem x:Name="ConsoleItem" Content="控制台" Tag="console">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE756;" />

@@ -241,6 +241,7 @@ public sealed partial class MainWindow : Window
             {
                 "home" => typeof(HomePage),
                 "stats" => typeof(StatsPage),
+                "driedfish" => typeof(DriedFishPage),
                 "console" => typeof(ConsolePage),
                 "settings" => typeof(SettingsPage),
                 _ => null
@@ -271,6 +272,7 @@ public sealed partial class MainWindow : Window
             switch (go)
             {
                 case "stats": NavView.SelectedItem = StatsItem; break;
+                case "driedfish": NavView.SelectedItem = DriedFishItem; break;
                 case "console": NavView.SelectedItem = ConsoleItem; break;
                 case "settings": NavView.SelectedItem = SettingsItem; break;
                 default: NavView.SelectedItem = HomeItem; break;
