@@ -1,6 +1,5 @@
-# Animals_Autofish · 猛兽派对自动钓鱼
-
-面向《Party Animals（猛兽派对）》钓鱼玩法的 Windows 桌面自动化工具。当前主线为**原生 C#/XAML 前端 + C++20 无窗口引擎**，两者通过本地回环 HTTP 通信。
+# Animals_Autofish
+面向《Party Animals》钓鱼玩法的 Windows 桌面自动化工具。当前主线为**原生 C#/XAML 前端 + C++20 无窗口引擎**，两者通过本地回环 HTTP 通信。
 
 - **前端**：WinUI 3 / Windows App SDK，C# + XAML，按微软官方 WinUI-Gallery 基准构建（非网页套壳）
 - **引擎**：C++20，Win32 / GDI+ / ONNX Runtime OCR / 低级键盘钩子 / 分层置顶覆盖层
