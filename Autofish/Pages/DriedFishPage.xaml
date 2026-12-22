@@ -84,42 +84,43 @@
                 Text="剩余可卖小鱼干" />
         </StackPanel>
 
-        <!-- 记录输入区：上方单选记录方式，下方左右两栏互斥 -->
-        <StackPanel
+        <!-- 记录输入区：与旧版同款单个灰色大框，内部左右两栏互斥 -->
+        <Border
             Grid.Row="3"
+            Padding="20,16"
             VerticalAlignment="Top"
-            Spacing="14">
-            <RadioButtons
-                x:Name="ModeButtons"
-                Header="记录方式（二选一）"
-                MaxColumns="2"
-                SelectedIndex="0"
-                SelectionChanged="ModeButtons_SelectionChanged">
-                <RadioButton Content="初始+卖出后" />
-                <RadioButton Content="本次卖出所得" />
-            </RadioButtons>
+            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="8">
+            <StackPanel
+                MaxWidth="760"
+                HorizontalAlignment="Left"
+                Spacing="14">
+                <TextBlock
+                    FontSize="16"
+                    FontWeight="SemiBold"
+                    Text="记录一次卖鱼" />
+                <RadioButtons
+                    x:Name="ModeButtons"
+                    Header="记录方式（二选一）"
+                    MaxColumns="2"
+                    SelectedIndex="0"
+                    SelectionChanged="ModeButtons_SelectionChanged">
+                    <RadioButton Content="初始+卖出后" />
+                    <RadioButton Content="本次卖出所得" />
+                </RadioButtons>
 
-            <Grid ColumnSpacing="16">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
+                <Grid ColumnSpacing="28">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
 
-                <!-- 左栏：初始数量 + 卖出后的总数 -->
-                <Border
-                    x:Name="PairCard"
-                    Grid.Column="0"
-                    Padding="20,16"
-                    VerticalAlignment="Top"
-                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1"
-                    CornerRadius="8">
-                    <StackPanel Spacing="14">
-                        <TextBlock
-                            FontSize="16"
-                            FontWeight="SemiBold"
-                            Text="记录一次卖鱼" />
+                    <!-- 左栏：初始数量 + 卖出后的总数 -->
+                    <StackPanel
+                        Grid.Column="0"
+                        Spacing="14">
                         <TextBlock
                             FontSize="12"
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -144,23 +145,11 @@
                             SmallChange="1"
                             SpinButtonPlacementMode="Inline" />
                     </StackPanel>
-                </Border>
 
-                <!-- 右栏：本次卖出所得，不走初始数量 -->
-                <Border
-                    x:Name="SingleCard"
-                    Grid.Column="1"
-                    Padding="20,16"
-                    VerticalAlignment="Top"
-                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1"
-                    CornerRadius="8">
-                    <StackPanel Spacing="14">
-                        <TextBlock
-                            FontSize="16"
-                            FontWeight="SemiBold"
-                            Text="本次卖出所得" />
+                    <!-- 右栏：本次卖出所得，不走初始数量 -->
+                    <StackPanel
+                        Grid.Column="1"
+                        Spacing="14">
                         <TextBlock
                             FontSize="12"
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -176,21 +165,21 @@
                             SmallChange="1"
                             SpinButtonPlacementMode="Inline" />
                     </StackPanel>
-                </Border>
-            </Grid>
+                </Grid>
 
-            <StackPanel Orientation="Horizontal" Spacing="12">
-                <Button
-                    x:Name="RecordButton"
-                    Click="Record_Click"
-                    Content="记录"
-                    Style="{StaticResource AccentButtonStyle}" />
-                <TextBlock
-                    x:Name="StatusText"
-                    VerticalAlignment="Center"
-                    FontSize="12"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <Button
+                        x:Name="RecordButton"
+                        Click="Record_Click"
+                        Content="记录"
+                        Style="{StaticResource AccentButtonStyle}" />
+                    <TextBlock
+                        x:Name="StatusText"
+                        VerticalAlignment="Center"
+                        FontSize="12"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
             </StackPanel>
-        </StackPanel>
+        </Border>
     </Grid>
 </Page>
