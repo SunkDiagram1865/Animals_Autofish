@@ -7,6 +7,140 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <!-- 内容留空：本轮只验证侧边栏入口与位置 -->
-    <Grid />
+    <Grid Padding="28,20,28,24" RowSpacing="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- 页头 + 右上角清空 -->
+        <Grid Grid.Row="0">
+            <StackPanel Spacing="2">
+                <TextBlock
+                    FontSize="24"
+                    FontWeight="SemiBold"
+                    Text="小鱼干统计" />
+                <TextBlock
+                    FontSize="12"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="记录今日可卖小鱼干额度，快见底时提醒整桶卖出" />
+            </StackPanel>
+            <Button
+                x:Name="ClearButton"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Center"
+                Click="Clear_Click"
+                Content="清空" />
+        </Grid>
+
+        <!-- 提示横幅：与控制台「查看历史记录」提示条同款，条件满足时常驻 -->
+        <Border
+            x:Name="HintBar"
+            Grid.Row="1"
+            Padding="12,10"
+            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="8"
+            Visibility="Collapsed">
+            <Grid ColumnSpacing="10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <FontIcon
+                    Glyph="&#xE7BA;"
+                    Foreground="{ThemeResource SystemFillColorCautionBrush}" />
+                <TextBlock
+                    x:Name="HintBarText"
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    FontSize="13"
+                    TextWrapping="Wrap" />
+            </Grid>
+        </Border>
+
+        <!-- 大大的数字，水平居中 -->
+        <StackPanel
+            Grid.Row="2"
+            Margin="0,12,0,8"
+            HorizontalAlignment="Center"
+            Spacing="4">
+            <TextBlock
+                x:Name="BigNumber"
+                HorizontalAlignment="Center"
+                FontSize="96"
+                FontWeight="Bold"
+                Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                Text="900"
+                TextAlignment="Center" />
+            <TextBlock
+                x:Name="BigCaption"
+                HorizontalAlignment="Center"
+                FontSize="13"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Text="剩余可卖小鱼干" />
+        </StackPanel>
+
+        <!-- 记录输入区 -->
+        <Border
+            Grid.Row="3"
+            Padding="20,16"
+            VerticalAlignment="Top"
+            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="8">
+            <StackPanel
+                MaxWidth="520"
+                HorizontalAlignment="Left"
+                Spacing="14">
+                <TextBlock
+                    FontSize="16"
+                    FontWeight="SemiBold"
+                    Text="记录一次卖鱼" />
+                <NumberBox
+                    x:Name="InitialBox"
+                    Width="240"
+                    Header="初始数量（小鱼干）"
+                    LargeChange="100"
+                    Maximum="999999"
+                    Minimum="0"
+                    SmallChange="1"
+                    SpinButtonPlacementMode="Inline" />
+                <RadioButtons
+                    x:Name="ModeButtons"
+                    Header="记录方式（二选一）"
+                    MaxColumns="2"
+                    SelectedIndex="0"
+                    SelectionChanged="ModeButtons_SelectionChanged">
+                    <RadioButton Content="卖出数量" />
+                    <RadioButton Content="剩余数量" />
+                </RadioButtons>
+                <NumberBox
+                    x:Name="ValueBox"
+                    Width="240"
+                    Header="卖出数量（小鱼干）"
+                    LargeChange="100"
+                    Maximum="999999"
+                    Minimum="0"
+                    SmallChange="1"
+                    SpinButtonPlacementMode="Inline" />
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <Button
+                        x:Name="RecordButton"
+                        Click="Record_Click"
+                        Content="记录"
+                        Style="{StaticResource AccentButtonStyle}" />
+                    <TextBlock
+                        x:Name="StatusText"
+                        VerticalAlignment="Center"
+                        FontSize="12"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </Grid>
 </Page>
