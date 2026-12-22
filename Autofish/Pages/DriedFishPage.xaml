@@ -95,18 +95,9 @@
             CornerRadius="8">
             <StackPanel Spacing="14">
                 <TextBlock
-                    FontSize="16"
+                    FontSize="14"
                     FontWeight="SemiBold"
-                    Text="记录一次卖鱼" />
-                <RadioButtons
-                    x:Name="ModeButtons"
-                    Header="记录方式（二选一）"
-                    MaxColumns="2"
-                    SelectedIndex="0"
-                    SelectionChanged="ModeButtons_SelectionChanged">
-                    <RadioButton Content="初始+卖出后" />
-                    <RadioButton Content="本次卖出所得" />
-                </RadioButtons>
+                    Text="记录方式" />
 
                 <Grid ColumnSpacing="48">
                     <Grid.ColumnDefinitions>
@@ -114,10 +105,16 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
 
-                    <!-- 左栏：初始数量 + 卖出后的总数 -->
+                    <!-- 左栏：初始数量 + 卖出后的总数（单选项与本栏输入框垂直对齐） -->
                     <StackPanel
                         Grid.Column="0"
                         Spacing="14">
+                        <RadioButton
+                            x:Name="PairModeRadio"
+                            Checked="ModeRadio_Checked"
+                            Content="初始+卖出后"
+                            GroupName="DriedFishMode"
+                            IsChecked="True" />
                         <TextBlock
                             FontSize="12"
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -143,10 +140,15 @@
                             SpinButtonPlacementMode="Inline" />
                     </StackPanel>
 
-                    <!-- 右栏：本次卖出所得，不走初始数量 -->
+                    <!-- 右栏：本次卖出所得，不走初始数量（单选项与本栏输入框垂直对齐） -->
                     <StackPanel
                         Grid.Column="1"
                         Spacing="14">
+                        <RadioButton
+                            x:Name="SingleModeRadio"
+                            Checked="ModeRadio_Checked"
+                            Content="本次卖出所得"
+                            GroupName="DriedFishMode" />
                         <TextBlock
                             FontSize="12"
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"

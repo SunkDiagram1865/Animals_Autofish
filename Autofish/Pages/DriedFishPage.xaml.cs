@@ -26,12 +26,14 @@ public sealed partial class DriedFishPage : Page
     private static bool s_loadedFromPrefs;
 
     private bool _updating;
+    private bool _initialized;
 
     public DriedFishPage()
     {
         InitializeComponent();
         LoadState();
         Refresh();
+        _initialized = true;
     }
 
     /// <summary>设置页的整桶卖出阈值，未设置时默认 20。</summary>
@@ -83,7 +85,8 @@ public sealed partial class DriedFishPage : Page
                 }
             }
 
-            if (ModeButtons.SelectedIndex != s_mode) ModeButtons.SelectedIndex = s_mode;
+            if (s_mode == 0) PairModeRadio.IsChecked = true;
+            else SingleModeRadio.IsChecked = true;
             UpdateEnabledState();
             if (s_initial.HasValue) InitialBox.Value = s_initial.Value;
         }
@@ -102,10 +105,10 @@ public sealed partial class DriedFishPage : Page
         SingleValueBox.IsEnabled = !pair;
     }
 
-    private void ModeButtons_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void ModeRadio_Checked(object sender, RoutedEventArgs e)
     {
-        if (_updating) return;
-        s_mode = ModeButtons.SelectedIndex == 1 ? 1 : 0;
+        if (_updating || !_initialized) return;
+        s_mode = ReferenceEquals(sender, SingleModeRadio) ? 1 : 0;
         UpdateEnabledState();
         _ = SaveStateAsync();
     }
