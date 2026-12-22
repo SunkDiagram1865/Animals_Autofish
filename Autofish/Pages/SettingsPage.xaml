@@ -216,6 +216,35 @@
                 </ComboBox>
             </toolkit:SettingsCard>
 
+            <!-- 小鱼干统计 -->
+            <TextBlock
+                Margin="0,16,0,8"
+                FontSize="20"
+                FontWeight="SemiBold"
+                Text="小鱼干统计" />
+
+            <toolkit:SettingsCard Header="整桶卖出阈值" Description="剩余可卖小鱼干低于或等于该值时，页面顶部提示整桶卖出；到 0 时显示今日已卖完">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE9D9;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <NumberBox
+                        x:Name="SellThresholdBox"
+                        Width="150"
+                        LargeChange="10"
+                        Maximum="900"
+                        Minimum="0"
+                        SmallChange="1"
+                        SpinButtonPlacementMode="Inline"
+                        ValueChanged="SellThresholdBox_ValueChanged" />
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        FontSize="12"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="小鱼干" />
+                </StackPanel>
+            </toolkit:SettingsCard>
+
             <!-- 快捷键 -->
             <TextBlock
                 Margin="0,16,0,8"

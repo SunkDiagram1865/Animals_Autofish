@@ -109,6 +109,7 @@ public sealed partial class SettingsPage : Page
             TensionText.Text = $"{JsonHelpers.GetInt(cfg, "tension_min", 0)}% — {JsonHelpers.GetInt(cfg, "tension_max", 21)}%";
 
             MinimizeToggle.IsOn = JsonHelpers.GetBool(prefs, "minimize_on_start", false);
+            SetNumber(SellThresholdBox, JsonHelpers.GetInt(prefs, "sell_threshold", 20));
             int backdropIndex = _store.BackdropPref == "acrylic" ? 1 : 0;
             if (BackdropCombo.SelectedIndex != backdropIndex) BackdropCombo.SelectedIndex = backdropIndex;
 
@@ -207,6 +208,16 @@ public sealed partial class SettingsPage : Page
             ["tension_max"] = 21
         });
         _store.ShowToast("张力范围已恢复默认：左 0% / 右 21%", ToastKind.Success, 1600);
+    }
+
+    // ==================== 小鱼干统计 ====================
+
+    private async void SellThresholdBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        if (_syncing || double.IsNaN(sender.Value)) return;
+        int value = (int)Math.Round(Math.Clamp(sender.Value, 0, 900));
+        if (value == JsonHelpers.GetInt(_store.Prefs, "sell_threshold", 20)) return;
+        await _store.SavePrefsAsync(new JsonObject { ["sell_threshold"] = value });
     }
 
     // ==================== 窗口行为 ====================
