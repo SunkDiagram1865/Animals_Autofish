@@ -7,7 +7,12 @@ void MouseController::send(DWORD flags) {
     INPUT in{};
     in.type = INPUT_MOUSE;
     in.mi.dwFlags = flags;
-    SendInput(1, &in, sizeof(INPUT));
+    // SendInput 偶尔返回 0（注入被丢弃：焦点切换/UIPI 等），此时按键根本没送到游戏。
+    // 正常路径只发一次，失败时短暂等待后补发一次，避免「识别到感叹号但不收竿」。
+    for (int i = 0; i < 2; i++) {
+        if (SendInput(1, &in, sizeof(INPUT)) == 1) return;
+        Sleep(5);
+    }
 }
 
 void MouseController::left_down() {

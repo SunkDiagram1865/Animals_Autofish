@@ -735,6 +735,7 @@ BotState Bot::do_reel() {
     double probe_t = 0.0;
     double last_probe_log = 0.0;
     double last_switch = 0.0;
+    int retry_press = 0;   // 首次长按未生效时允许补发一次
     while (!stop_requested_) {
         double t0 = now_monotonic();
         if (tension_on) {
@@ -775,9 +776,23 @@ BotState Bot::do_reel() {
                 }
                 double miss = now - miss_since;
                 if (!seen && miss > 1.5) {
-                    mouse.left_up();
-                    log.warn("1.5 秒没看到张力条，判定没有真的上钩，松开重新抛竿");
-                    return BotState::CAST;
+                    if (retry_press == 0) {
+                        // 日志证据：约两成「检测到感叹号」后 1.5 秒仍不见张力条，
+                        // 说明首次长按可能被系统丢弃或与游戏状态不同步。补发一次再观察。
+                        retry_press++;
+                        mouse.left_up();
+                        if (!sleep_ms(80)) { mouse.left_up(); return NONE_STATE; }
+                        mouse.left_down();
+                        pressed = true;
+                        has_miss = false;
+                        miss_since = now;
+                        blind = false;
+                        log.warn("1.5 秒没看到张力条，补发一次长按收竿再观察");
+                    } else {
+                        mouse.left_up();
+                        log.warn("1.5 秒没看到张力条，判定没有真的上钩，松开重新抛竿");
+                        return BotState::CAST;
+                    }
                 }
                 if (miss > 0.3) {
                     if (!blind) {
@@ -817,6 +832,9 @@ BotState Bot::do_reel() {
                     stats_.caught++;
                     stats_.fish.push_back({ name, w, now_hms() });
                 }
+                // §15.21 曾为去掉鱼名里的 ★ 连这条整行日志一起删除；parse_fish 已剔除
+                // ★/☆，这里恢复「钓到了什么鱼」的输出，星号仍不出现。
+                log.info(fmt_str("钓到了 %s（%s 千克）！", name.c_str(), w.c_str()));
                 emit_stats();
                 return BotState::CAUGHT;
             }
