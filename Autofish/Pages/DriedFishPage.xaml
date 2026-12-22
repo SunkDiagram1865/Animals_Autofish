@@ -93,10 +93,7 @@
             BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
             BorderThickness="1"
             CornerRadius="8">
-            <StackPanel
-                MaxWidth="760"
-                HorizontalAlignment="Left"
-                Spacing="14">
+            <StackPanel Spacing="14">
                 <TextBlock
                     FontSize="16"
                     FontWeight="SemiBold"
@@ -111,10 +108,10 @@
                     <RadioButton Content="本次卖出所得" />
                 </RadioButtons>
 
-                <Grid ColumnSpacing="28">
+                <Grid ColumnSpacing="48">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
 
                     <!-- 左栏：初始数量 + 卖出后的总数 -->
