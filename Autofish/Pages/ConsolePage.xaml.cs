@@ -90,10 +90,16 @@ public sealed partial class ConsolePage : Page
         }
         LogPanel.Children.Add(block);
 
-        double target = _historyFile == null ? LogScroll.ScrollableHeight : 0;
+        // 目标滚动位置必须等新内容布局完成后再取：ScrollableHeight 在 Children 替换时尚未更新。
+        // 实时日志默认停在最新一行（底部），查看历史时回到顶部；禁用动画避免刷新时滚动闪烁。
         DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
         {
-            try { LogScroll.ChangeView(null, target, null); }
+            try
+            {
+                LogScroll.UpdateLayout();
+                double target = _historyFile == null ? LogScroll.ScrollableHeight : 0;
+                LogScroll.ChangeView(null, target, null, true);
+            }
             catch { /* 滚动失败忽略 */ }
         });
     }
