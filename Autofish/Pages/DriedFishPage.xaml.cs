@@ -22,7 +22,7 @@ public sealed partial class DriedFishPage : Page
     // Frame 每次导航都会新建页面实例，静态字段保证切页回来状态不丢。
     private static int s_remaining = Baseline;
     private static double? s_initial;
-    private static int s_mode;                 // 0=卖出数量 1=剩余数量
+    private static int s_mode;                 // 0=初始+卖出后 1=本次卖出所得
     private static bool s_loadedFromPrefs;
 
     private bool _updating;
@@ -84,7 +84,7 @@ public sealed partial class DriedFishPage : Page
             }
 
             if (ModeButtons.SelectedIndex != s_mode) ModeButtons.SelectedIndex = s_mode;
-            UpdateValueHeader();
+            UpdateEnabledState();
             if (s_initial.HasValue) InitialBox.Value = s_initial.Value;
         }
         finally
@@ -93,51 +93,65 @@ public sealed partial class DriedFishPage : Page
         }
     }
 
-    private void UpdateValueHeader()
+    /// <summary>两栏互斥：选中一种记录方式时，另一栏的 NumberBox 变灰不可点。</summary>
+    private void UpdateEnabledState()
     {
-        ValueBox.Header = s_mode == 0 ? "卖出数量（小鱼干）" : "剩余数量（小鱼干）";
+        bool pair = s_mode == 0;
+        InitialBox.IsEnabled = pair;
+        PairValueBox.IsEnabled = pair;
+        SingleValueBox.IsEnabled = !pair;
     }
 
     private void ModeButtons_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_updating) return;
         s_mode = ModeButtons.SelectedIndex == 1 ? 1 : 0;
-        UpdateValueHeader();
+        UpdateEnabledState();
         _ = SaveStateAsync();
     }
 
     private async void Record_Click(object sender, RoutedEventArgs e)
     {
-        if (double.IsNaN(InitialBox.Value) || double.IsNaN(ValueBox.Value))
-        {
-            StatusText.Text = "请先填写初始数量和数值";
-            return;
-        }
-        int initial = (int)Math.Round(InitialBox.Value);
-        int value = (int)Math.Round(ValueBox.Value);
+        int gain;
 
         if (s_mode == 0)
         {
-            // 初始数量 → 卖出后的数量，两者之差即本次卖出所得，从剩余额度扣减
-            int gain = value - initial;
+            // 左栏：初始数量 = 卖鱼前原有，卖出数量 = 卖出后的总数，差值即本次所得
+            if (double.IsNaN(InitialBox.Value) || double.IsNaN(PairValueBox.Value))
+            {
+                StatusText.Text = "请先填写初始数量和卖出数量";
+                return;
+            }
+            int initial = (int)Math.Round(InitialBox.Value);
+            int after = (int)Math.Round(PairValueBox.Value);
+            gain = after - initial;
             if (gain <= 0)
             {
                 StatusText.Text = "卖出数量应大于初始数量";
                 return;
             }
-            s_remaining -= gain;
-            s_initial = value;   // 本次终值作为下次记录的起点
-            StatusText.Text = $"本次卖出 {gain} 小鱼干";
+            s_initial = after;   // 本次终值作为下次记录的起点
+            PairValueBox.Value = double.NaN;
         }
         else
         {
-            // 直接给出当前剩余额度
-            s_remaining = value;
-            s_initial = initial;
-            StatusText.Text = $"已按剩余数量 {value} 更新";
+            // 右栏：只填本次卖出所得，不走初始数量，直接扣减额度
+            if (double.IsNaN(SingleValueBox.Value))
+            {
+                StatusText.Text = "请先填写卖出数量";
+                return;
+            }
+            gain = (int)Math.Round(SingleValueBox.Value);
+            if (gain <= 0)
+            {
+                StatusText.Text = "卖出数量应大于 0";
+                return;
+            }
+            SingleValueBox.Value = double.NaN;
         }
 
-        ValueBox.Value = double.NaN;
+        s_remaining -= gain;
+        StatusText.Text = $"本次卖出 {gain} 小鱼干";
         Refresh();
         await SaveStateAsync();
     }
@@ -148,7 +162,8 @@ public sealed partial class DriedFishPage : Page
         s_initial = null;
         s_mode = 0;
         InitialBox.Value = double.NaN;
-        ValueBox.Value = double.NaN;
+        PairValueBox.Value = double.NaN;
+        SingleValueBox.Value = double.NaN;
         StatusText.Text = "已清空，额度恢复为 900";
         Refresh();
         await SaveStateAsync();
