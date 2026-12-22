@@ -123,6 +123,7 @@
                         <NumberBox
                             x:Name="InitialBox"
                             Width="240"
+                            HorizontalAlignment="Left"
                             Header="初始数量（小鱼干）"
                             LargeChange="100"
                             Maximum="999999"
@@ -132,6 +133,7 @@
                         <NumberBox
                             x:Name="PairValueBox"
                             Width="240"
+                            HorizontalAlignment="Left"
                             Header="卖出数量（小鱼干）"
                             LargeChange="100"
                             Maximum="999999"
@@ -157,6 +159,7 @@
                         <NumberBox
                             x:Name="SingleValueBox"
                             Width="240"
+                            HorizontalAlignment="Left"
                             Header="卖出数量（小鱼干）"
                             LargeChange="100"
                             Maximum="999999"
