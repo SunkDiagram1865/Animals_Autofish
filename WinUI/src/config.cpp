@@ -34,7 +34,7 @@ std::map<std::string, std::vector<std::string>> default_keywords() {
         { "bucket_full",  { "鱼桶满了", "鱼桶满", "桶满" } },
         { "no_bait",      { "鱼饵不足", "鱼饵不够", "没有鱼饵" } },
         { "escaped",      { "逃跑了", "逃跑", "张力爆表", "没有及时收线", "跑了" } },
-        { "caught",       { "钓到了", "钓到" } },
+        { "caught",       { "钓到了", "钓到", "首次捕获" } },
         { "extend",       { "延长", "本局游戏将" } },
         { "yes",          { "是" } },
         { "hint_charge",  { "蓄力" } },

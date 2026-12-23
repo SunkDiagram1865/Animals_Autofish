@@ -153,39 +153,47 @@ void Recognizer::parse_fish(const std::string& text, std::string* name, std::str
     if (name) name->clear();
     if (weight) weight->clear();
     std::string t = normalize_text(text);
-    const std::string prefix = "钓到了";
-    size_t p = t.find(prefix);
-    if (p != std::string::npos && name) {
-        size_t start = p + prefix.size();
-        if (start < t.size()) {
-            static const char* kws[] = { "标准", "非凡", "稀有", "史诗", "传奇", "重量", "千克" };
-            size_t best_pos = std::string::npos;
-            std::string best_kw;
-            for (auto kw : kws) {
-                size_t q = t.find(kw, start + 1);
-                if (q != std::string::npos && (best_pos == std::string::npos || q < best_pos)) {
-                    best_pos = q;
-                    best_kw = kw;
-                }
+    // 两种渔获横幅：普通「钓到了<鱼名>」与首次捕获「首次捕获:<鱼名>」
+    size_t start = std::string::npos;
+    size_t p = t.find("钓到了");
+    if (p != std::string::npos) {
+        start = p + std::string("钓到了").size();
+    } else {
+        p = t.find("首次捕获");
+        if (p != std::string::npos) {
+            start = p + std::string("首次捕获").size();
+            // normalize_text 已将全角「：」转成半角 ':'
+            if (start < t.size() && t[start] == ':') start++;
+        }
+    }
+    if (start != std::string::npos && name && start < t.size()) {
+        static const char* kws[] = { "标准", "非凡", "稀有", "史诗", "传奇", "重量", "千克" };
+        size_t best_pos = std::string::npos;
+        std::string best_kw;
+        for (auto kw : kws) {
+            size_t q = t.find(kw, start + 1);
+            if (q != std::string::npos && (best_pos == std::string::npos || q < best_pos)) {
+                best_pos = q;
+                best_kw = kw;
             }
-            std::string nm;
-            std::string quality;
-            if (best_pos != std::string::npos) {
-                nm = t.substr(start, best_pos - start);
-                if (best_kw == "标准" || best_kw == "非凡" || best_kw == "稀有" || best_kw == "史诗" || best_kw == "传奇")
-                    quality = best_kw;
-            } else {
-                nm = t.substr(start);
-            }
-            if (!quality.empty()) *name = quality + " " + nm;
-            else *name = nm;
-            // 去掉 OCR 误识别的星标符号（★ / ☆）：鱼名只保留纯文字
-            static const char* kMarks[] = { "\xE2\x98\x85", "\xE2\x98\x86" };
-            for (const char* m : kMarks) {
-                std::string mm(m);
-                for (size_t pos = name->find(mm); pos != std::string::npos; pos = name->find(mm, pos))
-                    name->erase(pos, mm.size());
-            }
+        }
+        std::string nm;
+        std::string quality;
+        if (best_pos != std::string::npos) {
+            nm = t.substr(start, best_pos - start);
+            if (best_kw == "标准" || best_kw == "非凡" || best_kw == "稀有" || best_kw == "史诗" || best_kw == "传奇")
+                quality = best_kw;
+        } else {
+            nm = t.substr(start);
+        }
+        if (!quality.empty()) *name = quality + " " + nm;
+        else *name = nm;
+        // 去掉 OCR 误识别的星标符号（★ / ☆）：鱼名只保留纯文字
+        static const char* kMarks[] = { "\xE2\x98\x85", "\xE2\x98\x86" };
+        for (const char* m : kMarks) {
+            std::string mm(m);
+            for (size_t pos = name->find(mm); pos != std::string::npos; pos = name->find(mm, pos))
+                name->erase(pos, mm.size());
         }
     }
     if (weight) {
