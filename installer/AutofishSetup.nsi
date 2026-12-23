@@ -6,7 +6,7 @@ Unicode true
 !include "LogicLib.nsh"
 
 !define APPNAME    "猛兽派对自动钓鱼"
-!define APPVERSION "1.1.1"
+!define APPVERSION "1.1.2"
 !define PUBLISHER  "Autofish"
 !define EXENAME    "Autofish.exe"
 ; PAYLOAD / OUTFILE 可由 makensis 命令行 /D 覆盖，便于在任意机器上构建：
@@ -15,7 +15,7 @@ Unicode true
   !define PAYLOAD "payload"
 !endif
 !ifndef OUTFILE
-  !define OUTFILE "猛兽派对自动钓鱼_安装包_v1.1.1.exe"
+  !define OUTFILE "Animals_Autofish_v1.1.2.exe"
 !endif
 !define REGKEY     "Software\Microsoft\Windows\CurrentVersion\Uninstall\Autofish"
 
