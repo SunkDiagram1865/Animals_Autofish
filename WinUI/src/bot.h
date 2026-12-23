@@ -95,6 +95,7 @@ public:
 
     bool is_alive() const;
     bool start(HWND hwnd);
+    HWND target_hwnd() const { return hwnd_; }
     void stop(const std::string& reason = "手动停止");
     std::string state_value_str() const;
 

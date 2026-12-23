@@ -16,7 +16,7 @@ public sealed partial class HotkeyDialog : ContentDialog
     public HotkeyDialog(string which, string current)
     {
         InitializeComponent();
-        Title = which == "stop" ? "停止热键" : "开始热键";
+        Title = which switch { "stop" => "停止热键", "focus" => "专注模式热键", _ => "开始热键" };
         CurrentText.Text = "当前：" + current;
         IsPrimaryButtonEnabled = false;
         Opened += (_, _) =>

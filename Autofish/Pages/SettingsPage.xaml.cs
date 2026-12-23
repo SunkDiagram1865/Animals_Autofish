@@ -109,12 +109,15 @@ public sealed partial class SettingsPage : Page
             TensionText.Text = $"{JsonHelpers.GetInt(cfg, "tension_min", 0)}% — {JsonHelpers.GetInt(cfg, "tension_max", 21)}%";
 
             MinimizeToggle.IsOn = JsonHelpers.GetBool(prefs, "minimize_on_start", false);
+            SetNumber(FocusIntervalBox, JsonHelpers.GetInt(cfg, "focus_interval_s", 5));
+            FocusOnStartToggle.IsOn = JsonHelpers.GetBool(cfg, "focus_on_start", false);
             SetNumber(SellThresholdBox, JsonHelpers.GetInt(prefs, "sell_threshold", 20));
             int backdropIndex = _store.BackdropPref == "acrylic" ? 1 : 0;
             if (BackdropCombo.SelectedIndex != backdropIndex) BackdropCombo.SelectedIndex = backdropIndex;
 
             HotkeyStartButton.Content = JsonHelpers.GetString(cfg, "hotkey_start", "1");
             HotkeyStopButton.Content = JsonHelpers.GetString(cfg, "hotkey_stop", "2");
+            HotkeyFocusButton.Content = JsonHelpers.GetString(cfg, "hotkey_focus", "3");
 
             int themeIndex = _store.ThemePref switch { "dark" => 1, "light" => 2, _ => 0 };
             if (ThemeCombo.SelectedIndex != themeIndex) ThemeCombo.SelectedIndex = themeIndex;
@@ -230,6 +233,17 @@ public sealed partial class SettingsPage : Page
         await _store.SavePrefsAsync(new JsonObject { ["minimize_on_start"] = on });
     }
 
+    private async void FocusIntervalBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+        => await SaveNumberAsync(sender, "focus_interval_s", 1, 3600, () => JsonHelpers.GetInt(_store.Config, "focus_interval_s", 5));
+
+    private async void FocusOnStartToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_syncing) return;
+        bool on = FocusOnStartToggle.IsOn;
+        if (on == JsonHelpers.GetBool(_store.Config, "focus_on_start", false)) return;
+        await _store.SaveConfigAsync(new JsonObject { ["focus_on_start"] = on });
+    }
+
     private async void BackdropCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_syncing) return;
@@ -266,6 +280,14 @@ public sealed partial class SettingsPage : Page
         var dialog = new HotkeyDialog("stop", JsonHelpers.GetString(_store.Config, "hotkey_stop", "2")) { XamlRoot = XamlRoot };
         if (await dialog.ShowAsync() != ContentDialogResult.Primary || string.IsNullOrEmpty(dialog.CapturedKey)) return;
         await _store.SaveConfigAsync(new JsonObject { ["hotkey_stop"] = dialog.CapturedKey });
+        _store.ShowToast("热键已设置为 " + dialog.CapturedKey, ToastKind.Success, 1600);
+    }
+
+    private async void HotkeyFocus_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new HotkeyDialog("focus", JsonHelpers.GetString(_store.Config, "hotkey_focus", "3")) { XamlRoot = XamlRoot };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary || string.IsNullOrEmpty(dialog.CapturedKey)) return;
+        await _store.SaveConfigAsync(new JsonObject { ["hotkey_focus"] = dialog.CapturedKey });
         _store.ShowToast("热键已设置为 " + dialog.CapturedKey, ToastKind.Success, 1600);
     }
 

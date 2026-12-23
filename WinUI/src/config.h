@@ -32,6 +32,9 @@ struct Config {
     int poll_interval_ms = 200;
     std::string hotkey_start = "1";
     std::string hotkey_stop = "2";
+    std::string hotkey_focus = "3";
+    int focus_interval_s = 5;
+    bool focus_on_start = false;
     int extend_count = 0;
     bool verify_bottom_hint = true;
     bool sound_pc = true;

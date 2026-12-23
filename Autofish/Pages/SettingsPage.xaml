@@ -189,6 +189,35 @@
                 <ToggleSwitch x:Name="MinimizeToggle" Toggled="MinimizeToggle_Toggled" />
             </toolkit:SettingsCard>
 
+            <toolkit:SettingsCard Header="专注模式聚焦间隔" Description="开启专注模式后，每隔该秒数自动聚焦到游戏窗口；按专注热键开关">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE7C7;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <NumberBox
+                        x:Name="FocusIntervalBox"
+                        Width="150"
+                        LargeChange="5"
+                        Maximum="3600"
+                        Minimum="1"
+                        SmallChange="1"
+                        SpinButtonPlacementMode="Inline"
+                        ValueChanged="FocusIntervalBox_ValueChanged" />
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        FontSize="12"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="秒" />
+                </StackPanel>
+            </toolkit:SettingsCard>
+
+            <toolkit:SettingsCard Header="开始脚本时同步开启专注模式" Description="启动脚本时自动进入专注模式，无需再按专注热键；退出脚本时一同关闭">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE8A9;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <ToggleSwitch x:Name="FocusOnStartToggle" Toggled="FocusOnStartToggle_Toggled" />
+            </toolkit:SettingsCard>
+
             <toolkit:SettingsCard Header="窗口材质" Description="云母：跟随桌面壁纸的柔和底色（默认）；毛玻璃：实时模糊窗口背后的内容。切换后立即生效并记住选择。">
                 <toolkit:SettingsCard.HeaderIcon>
                     <FontIcon Glyph="&#xE790;" />
@@ -272,6 +301,18 @@
                     x:Name="HotkeyStopButton"
                     Click="HotkeyStop_Click"
                     Content="2"
+                    FontFamily="Consolas"
+                    MinWidth="96" />
+            </toolkit:SettingsCard>
+
+            <toolkit:SettingsCard Header="专注模式热键" Description="脚本运行中按下进入专注模式，按设定间隔自动聚焦游戏窗口；再次按下关闭">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE7C7;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <Button
+                    x:Name="HotkeyFocusButton"
+                    Click="HotkeyFocus_Click"
+                    Content="3"
                     FontFamily="Consolas"
                     MinWidth="96" />
             </toolkit:SettingsCard>

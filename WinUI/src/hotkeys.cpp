@@ -61,17 +61,19 @@ std::string key_display(const std::string& s) {
     return upper_str(trim_str(s));
 }
 
-void HotkeyManager::start(const std::string& start_key, const std::string& stop_key) {
+void HotkeyManager::start(const std::string& start_key, const std::string& stop_key, const std::string& focus_key) {
     bool already = false;
     {
         std::lock_guard<std::mutex> g(mu_);
         if (running_) {
             start_key_ = start_key;
             stop_key_ = stop_key;
+            focus_key_ = focus_key;
             already = true;
         } else {
             start_key_ = start_key;
             stop_key_ = stop_key;
+            focus_key_ = focus_key;
             running_ = true;
             ready_ = false;
             thread_ = std::thread([this]() { run(); });
@@ -90,13 +92,14 @@ void HotkeyManager::start(const std::string& start_key, const std::string& stop_
     cv_.wait_for(lk, std::chrono::seconds(3), [this]() { return ready_; });
 }
 
-void HotkeyManager::rebind(const std::string& start_key, const std::string& stop_key) {
+void HotkeyManager::rebind(const std::string& start_key, const std::string& stop_key, const std::string& focus_key) {
     DWORD tid = 0;
     {
         std::lock_guard<std::mutex> g(mu_);
         if (!running_) return;
         start_key_ = start_key;
         stop_key_ = stop_key;
+        focus_key_ = focus_key;
         tid = thread_id_;
     }
     if (tid) PostThreadMessageW(tid, WM_APP_REBIND, 0, 0);
@@ -123,14 +126,16 @@ void HotkeyManager::stop() {
 bool HotkeyManager::register_hotkeys() {
     UnregisterHotKey(nullptr, 1);
     UnregisterHotKey(nullptr, 2);
-    std::string sk, tk;
+    UnregisterHotKey(nullptr, 3);
+    std::string sk, tk, fk;
     {
         std::lock_guard<std::mutex> g(mu_);
         sk = start_key_;
         tk = stop_key_;
+        fk = focus_key_;
     }
     struct Item { UINT id; std::string key; const wchar_t* label; };
-    Item items[2] = { { 1, sk, L"开始" }, { 2, tk, L"停止" } };
+    Item items[3] = { { 1, sk, L"开始" }, { 2, tk, L"停止" }, { 3, fk, L"专注模式" } };
     bool ok = true;
     for (auto& it : items) {
         int mods = 0, vk = 0;
@@ -174,6 +179,8 @@ void HotkeyManager::run() {
                 try { if (on_start) on_start(); } catch (...) {}
             } else if (msg.wParam == 2) {
                 try { if (on_stop) on_stop(); } catch (...) {}
+            } else if (msg.wParam == 3) {
+                try { if (on_focus) on_focus(); } catch (...) {}
             }
         } else if (msg.message == WM_TIMER && timer_id_ && msg.wParam == timer_id_) {
             if (register_hotkeys()) {
@@ -190,4 +197,5 @@ void HotkeyManager::run() {
     }
     UnregisterHotKey(nullptr, 1);
     UnregisterHotKey(nullptr, 2);
+    UnregisterHotKey(nullptr, 3);
 }

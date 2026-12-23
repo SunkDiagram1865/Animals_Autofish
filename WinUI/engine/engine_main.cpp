@@ -25,6 +25,8 @@
 #include <string>
 #include <vector>
 #include <algorithm>
+#include <chrono>
+#include <condition_variable>
 #include <cstdlib>
 
 #ifndef SOCKET_ERROR
@@ -50,6 +52,12 @@ static std::atomic<unsigned long long> g_pause_seq{ 0 };
 static std::string g_pause_reason;
 // 自检钩子：保存 Bot 的 emit 回调，用于验证「bot 发出 paused 事件 → 屏幕提示」真实链路
 static std::function<void(const std::string&, const Json&)> g_pause_test_emit;
+
+// 专注模式：脚本运行期间按专注热键切换，每 focus_interval_s 秒自动把游戏窗口切到前台。
+static std::atomic<bool> g_focus_mode{ false };
+static std::atomic<unsigned long long> g_focus_seq{ 0 };
+static std::mutex g_focus_mu;
+static std::condition_variable g_focus_cv;
 
 static Config cfg_snapshot() {
     std::lock_guard<std::mutex> g(g_cfg_mu);
@@ -103,6 +111,57 @@ static void on_pause_event(const std::string& reason) {
 static void show_start_toast() {
     toast_overlay::show(L"站位提醒", L"请正对背部", L"\uE7C7", 3200, false);
     if (g_log) g_log->info("已在屏幕上方提醒「站位提醒」（请正对背部，3.2 秒自动消失）");
+}
+
+// 专注模式提示：与「站位提醒」同样使用 3.2 秒自动消失的顶部卡片，不抢焦点。
+static int focus_interval_now() {
+    return clamp_i(cfg_snapshot().focus_interval_s, 1, 3600);
+}
+
+static void show_focus_toast(bool on) {
+    if (on) {
+        std::string hk = key_display(cfg_snapshot().hotkey_focus);
+        toast_overlay::show(
+            L"专注模式",
+            u8_to_w(fmt_str("已开启，每 %d 秒自动聚焦到游戏窗口\n按 %s 关闭", focus_interval_now(), hk.c_str())),
+            L"\uE7C7", 3200, false);
+    } else {
+        toast_overlay::show(L"专注模式", L"已关闭", L"\uE7C7", 3200, false);
+    }
+}
+
+// quiet=true 用于脚本退出/自动开启等场景，不弹卡片覆盖「站位提醒 / 脚本已停止」等提示。
+static void set_focus_mode(bool on, bool quiet = false) {
+    if (on && (!g_bot || !g_bot->is_alive())) {
+        if (!quiet) {
+            toast_overlay::show(L"专注模式", L"请先启动脚本", L"\uE7C7", 3200, false);
+            if (g_log) g_log->info("专注模式：脚本未运行，忽略开启请求");
+        }
+        return;
+    }
+    bool was = g_focus_mode.exchange(on);
+    if (was == on) return;
+    g_focus_seq.fetch_add(1);
+    g_focus_cv.notify_all();
+    if (g_log) g_log->info(fmt_str("专注模式%s（每 %d 秒自动聚焦到游戏窗口）",
+                                  on ? "已开启" : "已关闭", focus_interval_now()));
+    if (!quiet) show_focus_toast(on);
+}
+
+static void focus_worker() {
+    for (;;) {
+        {
+            std::unique_lock<std::mutex> lk(g_focus_mu);
+            g_focus_cv.wait(lk, []() { return g_focus_mode.load(); });
+        }
+        while (g_focus_mode.load()) {
+            HWND target = g_bot ? g_bot->target_hwnd() : nullptr;
+            if (target && IsWindow(target)) set_foreground(target);
+            std::unique_lock<std::mutex> lk(g_focus_mu);
+            g_focus_cv.wait_for(lk, std::chrono::seconds(focus_interval_now()),
+                                []() { return !g_focus_mode.load(); });
+        }
+    }
 }
 
 // 旧版 main.cpp tick 检测 was_running_ && !is_alive() && 非暂停 时的「脚本已停止」常驻卡片。
@@ -172,12 +231,17 @@ static bool do_start(std::string& err) {
     }
     // 旧版 request_start：找到窗口后弹「站位提醒」3.2s 自动消失卡片
     show_start_toast();
+    if (cfg_snapshot().focus_on_start) {
+        set_focus_mode(true, /*quiet=*/true);
+        if (g_log) g_log->info("专注模式已随脚本自动开启");
+    }
     return true;
 }
 
 static void do_stop() {
     if (!g_bot || !g_bot->is_alive()) return;
     if (g_log) g_log->info("收到停止指令");
+    set_focus_mode(false, /*quiet=*/true);
     g_bot->stop("手动停止");
 }
 
@@ -537,6 +601,7 @@ static std::string build_state_json() {
     j.set("logLines", lines);
     j.set("running", Json::boolean(g_bot->is_alive()));
     j.set("state", Json::str(g_bot->state_value_str()));
+    j.set("focusMode", Json::boolean(g_focus_mode.load()));
 
     refresh_game_windows(false);
     std::string gw;
@@ -573,6 +638,9 @@ static void apply_patch_to_cfg(Config& c, const Json& p) {
     if (p.has("poll_interval_ms")) c.poll_interval_ms = clamp_i((int)p.get("poll_interval_ms").as_int(c.poll_interval_ms), 50, 2000);
     if (p.has("hotkey_start")) c.hotkey_start = p.get("hotkey_start").as_str(c.hotkey_start);
     if (p.has("hotkey_stop")) c.hotkey_stop = p.get("hotkey_stop").as_str(c.hotkey_stop);
+    if (p.has("hotkey_focus")) c.hotkey_focus = p.get("hotkey_focus").as_str(c.hotkey_focus);
+    if (p.has("focus_interval_s")) c.focus_interval_s = clamp_i((int)p.get("focus_interval_s").as_int(c.focus_interval_s), 1, 3600);
+    if (p.has("focus_on_start")) c.focus_on_start = p.get("focus_on_start").as_bool(c.focus_on_start);
     if (p.has("extend_count")) c.extend_count = clamp_i((int)p.get("extend_count").as_int(c.extend_count), -1, 9999);
     if (p.has("verify_bottom_hint")) c.verify_bottom_hint = p.get("verify_bottom_hint").as_bool(c.verify_bottom_hint);
     if (p.has("sound_pc")) c.sound_pc = p.get("sound_pc").as_bool(c.sound_pc);
@@ -621,7 +689,7 @@ static void api_config(const std::string& body, int& status, std::string& out) {
     }
     try { c.save(); } catch (...) {}
     try { if (g_rec) g_rec->set_keywords(c.keywords); } catch (...) {}
-    try { if (g_hk) g_hk->rebind(c.hotkey_start, c.hotkey_stop); } catch (...) {}
+    try { if (g_hk) g_hk->rebind(c.hotkey_start, c.hotkey_stop, c.hotkey_focus); } catch (...) {}
     if (patch.has("roi")) {
         std::lock_guard<std::mutex> lk(g_roi_mu);
         if (g_roi_want) { g_roi_map = c.roi; g_roi_seq++; }
@@ -943,11 +1011,14 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     auto emitter = [](const std::string& kind, const Json& payload) {
         if (!g_log) return;
         if (kind == "error") {
+            set_focus_mode(false, /*quiet=*/true);
             g_log->error(payload.as_str());
             show_error_toast(payload.as_str());          // 脚本提示（常驻）
         } else if (kind == "paused") {
+            set_focus_mode(false, /*quiet=*/true);
             on_pause_event(payload.as_str());
         } else if (kind == "state" && payload.as_str() == "已停止") {
+            set_focus_mode(false, /*quiet=*/true);
             show_stop_toast();                            // 脚本已停止（常驻）
         }
     };
@@ -984,18 +1055,23 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
 
     hk.on_start = []() { std::string err; do_start(err); };
     hk.on_stop = []() { do_stop(); };
+    hk.on_focus = []() { set_focus_mode(!g_focus_mode.load()); };
     hk.on_error = [](const std::wstring& msg) { if (g_log) g_log->error(w_to_u8(msg)); };
 
     std::thread warm([&rec]() { try { rec.warmup(); } catch (...) {} });
     warm.detach();
 
-    hk.start(g_cfg.hotkey_start, g_cfg.hotkey_stop);
+    hk.start(g_cfg.hotkey_start, g_cfg.hotkey_stop, g_cfg.hotkey_focus);
+    std::thread(focus_worker).detach();
 
     ensure_roi_worker();
     std::thread(fish_log_worker).detach();
     refresh_game_windows(false);
     log.info("自动钓鱼引擎已启动（WebUI 后端，端口 " + std::to_string(port) + "）");
-    log.info(fmt_str("热键：开始 %s / 停止 %s", key_display(g_cfg.hotkey_start).c_str(), key_display(g_cfg.hotkey_stop).c_str()));
+    log.info(fmt_str("热键：开始 %s / 停止 %s / 专注模式 %s",
+                     key_display(g_cfg.hotkey_start).c_str(),
+                     key_display(g_cfg.hotkey_stop).c_str(),
+                     key_display(g_cfg.hotkey_focus).c_str()));
 
     for (;;) {
         SOCKET c = accept(ls, nullptr, nullptr);
