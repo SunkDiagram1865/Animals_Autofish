@@ -49,7 +49,7 @@ public sealed partial class MainWindow : Window
         ZoomOverlay.AddHandler(UIElement.PointerWheelChangedEvent,
             new PointerEventHandler(ZoomOverlay_PointerWheelChanged), true);
 
-        Title = $"{AppDefaults.AppTitle} {AppDefaults.AppVersion}";
+        Title = AppDefaults.AppTitle;
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
 
@@ -262,6 +262,7 @@ public sealed partial class MainWindow : Window
                 "console" => typeof(ConsolePage),
                 "screenshots" => typeof(ScreenshotsPage),
                 "settings" => typeof(SettingsPage),
+                "about" => typeof(AboutPage),
                 _ => null
             };
         }
@@ -476,6 +477,7 @@ public sealed partial class MainWindow : Window
                 case "console": NavView.SelectedItem = ConsoleItem; break;
                 case "screenshots": NavView.SelectedItem = ScreenshotsItem; break;
                 case "settings": NavView.SelectedItem = SettingsItem; break;
+                case "about": NavView.SelectedItem = AboutItem; break;
                 default: NavView.SelectedItem = HomeItem; break;
             }
         }
@@ -848,6 +850,12 @@ public sealed partial class MainWindow : Window
 
             NavView.SelectedItem = SettingsItem;
             await Task.Delay(350);
+
+            NavView.SelectedItem = AboutItem;
+            await Task.Delay(350);
+            L($"page=about current={ContentFrame.CurrentSourcePageType?.Name}");
+            if (ContentFrame.Content is AboutPage aboutPage) L($"about {aboutPage.Describe()}");
+            L($"titlebar_subtitle=[{AppTitleBar.Subtitle}] title=[{Title}]");
 
             _store.ShowToast("自检提示", ToastKind.Info, 1500);
             await Task.Delay(300);

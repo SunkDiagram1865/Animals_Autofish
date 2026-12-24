@@ -6,7 +6,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d"
-    Title="猛兽派对自动钓鱼 v1.2.1">
+    Title="猛兽派对自动钓鱼">
 
     <Window.SystemBackdrop>
         <MicaBackdrop />
@@ -21,7 +21,6 @@
         <TitleBar
             x:Name="AppTitleBar"
             Title="猛兽派对自动钓鱼"
-            Subtitle="v1.2.1"
             IsBackButtonVisible="False"
             IsPaneToggleButtonVisible="True"
             PaneToggleRequested="AppTitleBar_PaneToggleRequested">
@@ -94,6 +93,11 @@
                 <NavigationViewItem x:Name="SettingsItem" Content="设置" Tag="settings">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE713;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem x:Name="AboutItem" Content="关于" Tag="about">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE946;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
             </NavigationView.MenuItems>
