@@ -38,6 +38,7 @@ public sealed partial class MainWindow : Window
     private const double ZoomMin = 0.5;
     private const double ZoomMax = 10.0;
     private const double ZoomOpenMs = 240;
+    private const double ZoomCloseMs = 220;
     private const double ZoomSmoothTauMs = 70;
     private const double ZoomOpenOpacityMs = 200;
     private double _zoomBaseW, _zoomBaseH;
@@ -45,8 +46,11 @@ public sealed partial class MainWindow : Window
     private double _zoomScale = 1.0, _zoomPanX, _zoomPanY;
     private double _zoomTargetScale = 1.0, _zoomTargetPanX, _zoomTargetPanY;
     private bool _zoomSmoothing, _zoomOpening, _zoomRenderHooked;
+    private bool _zoomClosing;
     private double _zoomOpenFromScale, _zoomOpenFromX, _zoomOpenFromY;
-    private long _zoomOpenStartTick, _zoomLastTick;
+    private double _zoomCloseFromScale, _zoomCloseFromX, _zoomCloseFromY, _zoomCloseFromOpacity;
+    private double _zoomThumbScale = 0.5, _zoomThumbPanX, _zoomThumbPanY;
+    private long _zoomOpenStartTick, _zoomLastTick, _zoomCloseStartTick;
     private bool _dragging;
     private Point _dragStart, _panStart;
     private string _zoomFileName = "";
@@ -335,6 +339,7 @@ public sealed partial class MainWindow : Window
         _dragging = false;
         _zoomOpening = false;
         _zoomSmoothing = false;
+        _zoomClosing = false;
         ZoomImage.Source = full;
         ZoomImage.Width = _zoomBaseW;
         ZoomImage.Height = _zoomBaseH;
@@ -371,6 +376,9 @@ public sealed partial class MainWindow : Window
         _zoomTargetScale = fit;
         _zoomTargetPanX = finalX;
         _zoomTargetPanY = finalY;
+        _zoomThumbScale = startScale;
+        _zoomThumbPanX = startX;
+        _zoomThumbPanY = startY;
         _zoomOpenFromScale = startScale;
         _zoomOpenFromX = startX;
         _zoomOpenFromY = startY;
@@ -415,7 +423,7 @@ public sealed partial class MainWindow : Window
     private void StopZoomRenderLoopIfIdle()
     {
         if (!_zoomRenderHooked) return;
-        if (_zoomOpening || _zoomSmoothing || _dragging) return;
+        if (_zoomOpening || _zoomSmoothing || _zoomClosing || _dragging) return;
         _zoomRenderHooked = false;
         CompositionTarget.Rendering -= ZoomRenderTick;
     }
@@ -426,7 +434,19 @@ public sealed partial class MainWindow : Window
         long now = Environment.TickCount64;
         double dt = (now - _zoomLastTick) / 1000.0;
         _zoomLastTick = now;
-        if (_zoomOpening)
+        if (_zoomClosing)
+        {
+            // 关闭动画：向缩略图位置/尺寸平滑缩小，同时遮罩淡出
+            double t = Math.Clamp((now - _zoomCloseStartTick) / ZoomCloseMs, 0, 1);
+            double k = t * t * (3 - 2 * t);
+            ApplyZoomVisual(
+                _zoomCloseFromScale + (_zoomThumbScale - _zoomCloseFromScale) * k,
+                _zoomCloseFromX + (_zoomThumbPanX - _zoomCloseFromX) * k,
+                _zoomCloseFromY + (_zoomThumbPanY - _zoomCloseFromY) * k);
+            ZoomOverlay.Opacity = _zoomCloseFromOpacity * (1 - k);
+            if (t >= 1) FinishCloseZoom();
+        }
+        else if (_zoomOpening)
         {
             double t = Math.Clamp((now - _zoomOpenStartTick) / ZoomOpenMs, 0, 1);
             double k = 1 - Math.Pow(1 - t, 3);
@@ -490,6 +510,7 @@ public sealed partial class MainWindow : Window
     private void ApplyWheelDelta(int delta)
     {
         if (ZoomOverlay.Visibility != Visibility.Visible || delta == 0) return;
+        if (_zoomClosing) return;
         // 打开动画进行中：先停在当前画面，再从当前位置平滑缩放
         if (_zoomOpening)
         {
@@ -515,6 +536,7 @@ public sealed partial class MainWindow : Window
     private void ZoomStage_PointerPressed(object sender, PointerRoutedEventArgs e)
     {
         if (ZoomOverlay.Visibility != Visibility.Visible) return;
+        if (_zoomClosing) return;
         var pt = e.GetCurrentPoint(ZoomStage);
         if (!pt.Properties.IsLeftButtonPressed) return;
         // 拖动立即接管当前画面：停止动画/平滑，图片 1:1 跟手
@@ -563,6 +585,7 @@ public sealed partial class MainWindow : Window
     private void ZoomStage_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
         if (ZoomOverlay.Visibility != Visibility.Visible) return;
+        if (_zoomClosing) return;
         if (_zoomOpening)
         {
             _zoomOpening = false;
@@ -608,11 +631,29 @@ public sealed partial class MainWindow : Window
 
     public void CloseZoom()
     {
+        if (ZoomOverlay.Visibility != Visibility.Visible)
+        {
+            _zoomOpenSeq++;
+            return;
+        }
+        if (_zoomClosing) return;
         _zoomOpenSeq++;
         _dragging = false;
         _zoomOpening = false;
         _zoomSmoothing = false;
-        StopZoomRenderLoopIfIdle();
+        // 关闭动画：从当前画面缩小回缩略图位置（或打开时的起点），遮罩淡出后再真正隐藏
+        _zoomCloseFromScale = _zoomScale;
+        _zoomCloseFromX = _zoomPanX;
+        _zoomCloseFromY = _zoomPanY;
+        _zoomCloseFromOpacity = ZoomOverlay.Opacity;
+        _zoomCloseStartTick = Environment.TickCount64;
+        _zoomClosing = true;
+        EnsureZoomRenderLoop();
+    }
+
+    private void FinishCloseZoom()
+    {
+        _zoomClosing = false;
         ZoomOverlay.Visibility = Visibility.Collapsed;
         ZoomImage.Source = null;
         ZoomImage.Scale = new Vector3(1, 1, 1);
@@ -639,7 +680,7 @@ public sealed partial class MainWindow : Window
     public string DescribeZoomState()
     {
         return $"stage={ZoomStage.ActualWidth:0}x{ZoomStage.ActualHeight:0} " +
-               $"zoom={(ZoomOverlay.Visibility == Visibility.Visible ? "open" : "closed")} scale={_zoomTargetScale:0.00} " +
+               $"zoom={((ZoomOverlay.Visibility == Visibility.Visible && !_zoomClosing) ? "open" : "closed")} scale={_zoomTargetScale:0.00} " +
                $"img={ZoomImage.Width * _zoomTargetScale:0}x{ZoomImage.Height * _zoomTargetScale:0} " +
                $"pan={_zoomTargetPanX:0},{_zoomTargetPanY:0} " +
                $"caption=[{ZoomCaption.Text}]";
