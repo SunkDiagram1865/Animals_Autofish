@@ -40,5 +40,6 @@ prefs.json
 .DS_Store
 Thumbs.db
 
-# ---- 交接文档 ----
+# ---- 交接文档与本地工具（仅本地保留，不入库） ----
 docs/
+tools/
