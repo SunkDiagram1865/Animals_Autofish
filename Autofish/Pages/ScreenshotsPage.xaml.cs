@@ -193,7 +193,38 @@ public sealed partial class ScreenshotsPage : Page
     private void ShotGrid_ItemClick(object sender, ItemClickEventArgs e)
     {
         if (e.ClickedItem is not ShotItem item) return;
-        _ = MainWindow.Instance?.ShowZoomAsync(item.Path, item.FileName);
+        // 取卡片中缩略图的实际位置/大小，作为展开动画的起点（类 Windows 照片从缩略图放大）
+        _ = MainWindow.Instance?.ShowZoomAsync(item.Path, item.FileName, GetZoomSourceRect(item));
+    }
+
+    private Rect? GetZoomSourceRect(object item)
+    {
+        try
+        {
+            var container = ShotGrid.ContainerFromItem(item) as DependencyObject;
+            var thumb = FindImage(container);
+            var win = MainWindow.Instance;
+            if (thumb != null && win != null && thumb.ActualWidth > 1 && thumb.ActualHeight > 1)
+            {
+                return thumb.TransformToVisual(win.RootElement)
+                    .TransformBounds(new Rect(0, 0, thumb.ActualWidth, thumb.ActualHeight));
+            }
+        }
+        catch { }
+        return null;
+    }
+
+    private static Image? FindImage(DependencyObject? root)
+    {
+        if (root == null) return null;
+        if (root is Image img) return img;
+        int count = VisualTreeHelper.GetChildrenCount(root);
+        for (int i = 0; i < count; i++)
+        {
+            var found = FindImage(VisualTreeHelper.GetChild(root, i));
+            if (found != null) return found;
+        }
+        return null;
     }
 
     /// <summary>确保截图目录存在：不存在时创建，已存在则幂等跳过。</summary>
@@ -224,7 +255,7 @@ public sealed partial class ScreenshotsPage : Page
     public Task TestClickFirstAsync()
     {
         if (_items.Count == 0) return Task.CompletedTask;
-        return MainWindow.Instance?.ShowZoomAsync(_items[0].Path, _items[0].FileName) ?? Task.CompletedTask;
+        return MainWindow.Instance?.ShowZoomAsync(_items[0].Path, _items[0].FileName, GetZoomSourceRect(_items[0])) ?? Task.CompletedTask;
     }
     public void TestWheel(int delta) => MainWindow.Instance?.TestWheel(delta);
     public void TestDrag(double dx, double dy) => MainWindow.Instance?.TestDrag(dx, dy);

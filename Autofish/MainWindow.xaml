@@ -135,6 +135,7 @@
                 Content="关闭 ✕" />
             <Canvas
                 x:Name="ZoomStage"
+                DoubleTapped="ZoomStage_DoubleTapped"
                 Grid.Row="1"
                 Background="Transparent"
                 PointerCanceled="ZoomStage_PointerReleased"
@@ -145,13 +146,8 @@
                 <Image
                     x:Name="ZoomImage"
                     HorizontalAlignment="Left"
-                    RenderTransformOrigin="0,0"
                     Stretch="None"
-                    VerticalAlignment="Top">
-                    <Image.RenderTransform>
-                        <ScaleTransform x:Name="ZoomScaleT" />
-                    </Image.RenderTransform>
-                </Image>
+                    VerticalAlignment="Top" />
             </Canvas>
             <TextBlock
                 x:Name="ZoomCaption"

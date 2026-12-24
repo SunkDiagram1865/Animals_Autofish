@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Numerics;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
@@ -36,11 +37,21 @@ public sealed partial class MainWindow : Window
 
     private const double ZoomMin = 0.5;
     private const double ZoomMax = 10.0;
+    private const double ZoomOpenMs = 260;
+    private const double ZoomZoomMs = 150;
     private double _zoomBaseW, _zoomBaseH, _zoomScale = 1.0;
+    private double _zoomPanX, _zoomPanY;
     private bool _dragging;
     private Point _dragStart, _panStart;
     private string _zoomFileName = "";
     private string _zoomFileSize = "";
+    private Vector3Transition? _zoomPanTransition;
+    private Vector3Transition? _zoomScaleTransition;
+    private ScalarTransition? _zoomFadeTransition;
+    private int _zoomOpenSeq;
+
+    /// <summary>窗口根元素（供截图页计算缩略图在窗口中的位置，实现从缩略图放大展开的动画）。</summary>
+    public UIElement RootElement => RootGrid;
 
     public MainWindow()
     {
@@ -48,6 +59,13 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         ZoomOverlay.AddHandler(UIElement.PointerWheelChangedEvent,
             new PointerEventHandler(ZoomOverlay_PointerWheelChanged), true);
+        // 图片缩放/平移走合成层属性（不改布局）：滚轮/双击缩放由过渡动画平滑完成，拖动时关闭过渡 1:1 跟手
+        ZoomImage.CenterPoint = new Vector3(0, 0, 0);
+        _zoomPanTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(ZoomZoomMs) };
+        _zoomScaleTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(ZoomZoomMs) };
+        _zoomFadeTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(200) };
+        ZoomImage.TranslationTransition = _zoomPanTransition;
+        ZoomImage.ScaleTransition = _zoomScaleTransition;
 
         Title = AppDefaults.AppTitle;
         ExtendsContentIntoTitleBar = true;
@@ -301,7 +319,7 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    public async Task ShowZoomAsync(string path, string fileName)
+    public async Task ShowZoomAsync(string path, string fileName, Rect? fromRoot = null)
     {
         var full = await LoadZoomImageAsync(path);
         if (full == null)
@@ -309,6 +327,7 @@ public sealed partial class MainWindow : Window
             _store.ShowToast("图片读取失败：" + fileName, ToastKind.Error, 2800);
             return;
         }
+        int seq = ++_zoomOpenSeq;
         _zoomBaseW = Math.Max(1, full.PixelWidth);
         _zoomBaseH = Math.Max(1, full.PixelHeight);
         _zoomFileName = fileName;
@@ -316,30 +335,72 @@ public sealed partial class MainWindow : Window
         catch { _zoomFileSize = ""; }
         _dragging = false;
         ZoomImage.Source = full;
+        ZoomImage.Width = _zoomBaseW;
+        ZoomImage.Height = _zoomBaseH;
+
+        // 先关闭过渡并写入动画起始状态（遮罩透明 + 起始缩放/位置）
+        ZoomImage.TranslationTransition = null;
+        ZoomImage.ScaleTransition = null;
+        ZoomOverlay.OpacityTransition = null;
+        ZoomOverlay.Opacity = 0;
         ZoomOverlay.Visibility = Visibility.Visible;
         ZoomOverlay.UpdateLayout();
 
         // 以整个程序窗口为画布，适配整张图并居中
         double vw = Math.Max(1, ZoomStage.ActualWidth);
         double vh = Math.Max(1, ZoomStage.ActualHeight);
-        double fit = Math.Min(vw / _zoomBaseW, vh / _zoomBaseH);
-        _zoomScale = Math.Clamp(fit, ZoomMin, ZoomMax);
-        CenterZoomImage();
+        double fit = Math.Clamp(Math.Min(vw / _zoomBaseW, vh / _zoomBaseH), ZoomMin, ZoomMax);
+        double finalX = (vw - _zoomBaseW * fit) / 2;
+        double finalY = (vh - _zoomBaseH * fit) / 2;
+
+        // 起始状态：默认居中 86% 大小放大；点击缩略图打开时从缩略图位置/尺寸放大（类 Windows 照片）
+        double startScale = Math.Max(0.05, fit * 0.86);
+        double startX = (vw - _zoomBaseW * startScale) / 2;
+        double startY = (vh - _zoomBaseH * startScale) / 2;
+        if (fromRoot is Rect srcRoot)
+        {
+            try
+            {
+                var src = RootGrid.TransformToVisual(ZoomStage).TransformBounds(srcRoot);
+                if (src.Width > 2 && src.Height > 2)
+                {
+                    startScale = Math.Clamp(src.Width / _zoomBaseW, 0.05, ZoomMax);
+                    startX = src.X;
+                    startY = src.Y;
+                }
+            }
+            catch { }
+        }
+
+        // 起始帧：图片从缩略图（或居中小图）开始
+        _zoomScale = fit;
+        _zoomPanX = finalX;
+        _zoomPanY = finalY;
+        ZoomImage.CenterPoint = new Vector3(0, 0, 0);
+        ZoomImage.Scale = new Vector3((float)startScale, (float)startScale, 1);
+        ZoomImage.Translation = new Vector3((float)startX, (float)startY, 0);
+        UpdateZoomCaption();
+
+        // 等起始帧真正渲染出来，再启用过渡并写入目标值，由隐式过渡完成平滑展开（类 Windows 照片）
+        await Task.Delay(16);
+        if (seq != _zoomOpenSeq || ZoomOverlay.Visibility != Visibility.Visible) return;
+        ZoomImage.TranslationTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(ZoomOpenMs) };
+        ZoomImage.ScaleTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(ZoomOpenMs) };
+        ZoomOverlay.OpacityTransition = _zoomFadeTransition;
+        SetZoomTarget(fit, finalX, finalY);
+        ZoomOverlay.Opacity = 1;
         ZoomOverlay.Focus(FocusState.Keyboard);
     }
 
-    private void CenterZoomImage()
+    /// <summary>设置缩放/平移目标值（合成层 Scale/Translation，过渡动画由 Transition 负责）。</summary>
+    private void SetZoomTarget(double scale, double panX, double panY)
     {
-        double vw = Math.Max(1, ZoomStage.ActualWidth);
-        double vh = Math.Max(1, ZoomStage.ActualHeight);
-        double w = _zoomBaseW * _zoomScale;
-        double h = _zoomBaseH * _zoomScale;
-        ZoomImage.Width = _zoomBaseW;
-        ZoomImage.Height = _zoomBaseH;
-        ZoomScaleT.ScaleX = _zoomScale;
-        ZoomScaleT.ScaleY = _zoomScale;
-        Canvas.SetLeft(ZoomImage, (vw - w) / 2);
-        Canvas.SetTop(ZoomImage, (vh - h) / 2);
+        _zoomScale = scale;
+        _zoomPanX = panX;
+        _zoomPanY = panY;
+        ZoomImage.CenterPoint = new Vector3(0, 0, 0);
+        ZoomImage.Scale = new Vector3((float)scale, (float)scale, 1);
+        ZoomImage.Translation = new Vector3((float)panX, (float)panY, 0);
         UpdateZoomCaption();
     }
 
@@ -364,7 +425,7 @@ public sealed partial class MainWindow : Window
         e.Handled = true;
     }
 
-    /// <summary>以锚点（默认画布中心）缩放整张图片，保持锚点下的图像位置不变。</summary>
+    /// <summary>以锚点（默认画布中心）缩放整张图片，保持锚点下的图像位置不变；Scale/Translation 变化由过渡动画平滑。</summary>
     private void ApplyWheelDelta(int delta, Point? anchor = null)
     {
         if (ZoomOverlay.Visibility != Visibility.Visible || delta == 0) return;
@@ -376,16 +437,12 @@ public sealed partial class MainWindow : Window
         double next = Math.Clamp(old * factor, ZoomMin, ZoomMax);
         if (Math.Abs(next - old) < 1e-9) return;
 
-        double left = Canvas.GetLeft(ZoomImage);
-        double top = Canvas.GetTop(ZoomImage);
-        double rx = (p.X - left) / old;
-        double ry = (p.Y - top) / old;
-        _zoomScale = next;
-        ZoomScaleT.ScaleX = next;
-        ZoomScaleT.ScaleY = next;
-        Canvas.SetLeft(ZoomImage, p.X - rx * next);
-        Canvas.SetTop(ZoomImage, p.Y - ry * next);
-        UpdateZoomCaption();
+        double rx = (p.X - _zoomPanX) / old;
+        double ry = (p.Y - _zoomPanY) / old;
+        // 坐标与缩放同步过渡（同为 150ms），锚点保持稳定
+        ZoomImage.TranslationTransition = _zoomPanTransition;
+        ZoomImage.ScaleTransition = _zoomScaleTransition;
+        SetZoomTarget(next, p.X - rx * next, p.Y - ry * next);
     }
 
     private void ZoomStage_PointerPressed(object sender, PointerRoutedEventArgs e)
@@ -395,7 +452,9 @@ public sealed partial class MainWindow : Window
         if (!pt.Properties.IsLeftButtonPressed) return;
         _dragging = true;
         _dragStart = pt.Position;
-        _panStart = new Point(Canvas.GetLeft(ZoomImage), Canvas.GetTop(ZoomImage));
+        _panStart = new Point(_zoomPanX, _zoomPanY);
+        // 类 Windows 照片：拖动时图片 1:1 跟手（关闭位移过渡），避免滞后
+        ZoomImage.TranslationTransition = null;
         try { ZoomStage.CapturePointer(e.Pointer); } catch { }
         e.Handled = true;
     }
@@ -412,14 +471,47 @@ public sealed partial class MainWindow : Window
     {
         if (!_dragging) return;
         _dragging = false;
+        ZoomImage.TranslationTransition = _zoomPanTransition;
         try { ZoomStage.ReleasePointerCapture(e.Pointer); } catch { }
         e.Handled = true;
     }
 
     private void MoveZoomPan(double dx, double dy)
     {
-        Canvas.SetLeft(ZoomImage, _panStart.X + dx);
-        Canvas.SetTop(ZoomImage, _panStart.Y + dy);
+        SetZoomPan(_panStart.X + dx, _panStart.Y + dy);
+    }
+
+    private void SetZoomPan(double panX, double panY)
+    {
+        _zoomPanX = panX;
+        _zoomPanY = panY;
+        ZoomImage.Translation = new Vector3((float)panX, (float)panY, 0);
+    }
+
+    /// <summary>
+    /// 类 Windows 照片的双击缩放：未到 100% 时以双击点为锚放大到 100%，已在 100% 以上时回到适配整图居中。
+    /// </summary>
+    private void ZoomStage_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+    {
+        if (ZoomOverlay.Visibility != Visibility.Visible) return;
+        var p = e.GetPosition(ZoomStage);
+        double vw = Math.Max(1, ZoomStage.ActualWidth);
+        double vh = Math.Max(1, ZoomStage.ActualHeight);
+        double fit = Math.Clamp(Math.Min(vw / _zoomBaseW, vh / _zoomBaseH), ZoomMin, ZoomMax);
+        ZoomImage.TranslationTransition = _zoomPanTransition;
+        ZoomImage.ScaleTransition = _zoomScaleTransition;
+        if (_zoomScale < 0.999)
+        {
+            double rx = (p.X - _zoomPanX) / _zoomScale;
+            double ry = (p.Y - _zoomPanY) / _zoomScale;
+            const double target = 1.0;
+            SetZoomTarget(target, p.X - rx * target, p.Y - ry * target);
+        }
+        else
+        {
+            SetZoomTarget(fit, (vw - _zoomBaseW * fit) / 2, (vh - _zoomBaseH * fit) / 2);
+        }
+        e.Handled = true;
     }
 
     private void ZoomStage_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -441,9 +533,12 @@ public sealed partial class MainWindow : Window
 
     public void CloseZoom()
     {
+        _zoomOpenSeq++;
         _dragging = false;
         ZoomOverlay.Visibility = Visibility.Collapsed;
         ZoomImage.Source = null;
+        ZoomImage.Scale = new Vector3(1, 1, 1);
+        ZoomImage.Translation = new Vector3(0, 0, 0);
         ZoomCaption.Text = "";
     }
 
@@ -452,16 +547,18 @@ public sealed partial class MainWindow : Window
     public void TestDrag(double dx, double dy)
     {
         if (ZoomOverlay.Visibility != Visibility.Visible) return;
+        ZoomImage.TranslationTransition = _zoomPanTransition;
+        ZoomImage.ScaleTransition = _zoomScaleTransition;
         _dragStart = new Point(0, 0);
-        _panStart = new Point(Canvas.GetLeft(ZoomImage), Canvas.GetTop(ZoomImage));
+        _panStart = new Point(_zoomPanX, _zoomPanY);
         MoveZoomPan(dx, dy);
     }
     public string DescribeZoomState()
     {
         return $"stage={ZoomStage.ActualWidth:0}x{ZoomStage.ActualHeight:0} " +
                $"zoom={(ZoomOverlay.Visibility == Visibility.Visible ? "open" : "closed")} scale={_zoomScale:0.00} " +
-               $"img={ZoomImage.Width * ZoomScaleT.ScaleX:0}x{ZoomImage.Height * ZoomScaleT.ScaleY:0} " +
-               $"pan={Canvas.GetLeft(ZoomImage):0},{Canvas.GetTop(ZoomImage):0} " +
+               $"img={ZoomImage.Width * _zoomScale:0}x{ZoomImage.Height * _zoomScale:0} " +
+               $"pan={_zoomPanX:0},{_zoomPanY:0} " +
                $"caption=[{ZoomCaption.Text}]";
     }
 
