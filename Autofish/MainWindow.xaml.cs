@@ -101,6 +101,7 @@ public sealed partial class MainWindow : Window
                 return;
             }
             ApplyStartupArgs();
+            _ = CheckUpdateOnStartupAsync();
         };
 
         Closed += (_, _) =>
@@ -718,6 +719,50 @@ public sealed partial class MainWindow : Window
         if (!string.IsNullOrEmpty(history)) _ = ShowHistoryForShotAsync(history);
     }
 
+    /// <summary>启动检查结果：是否有新版本显示（侧边栏「关于」小红点）。</summary>
+    public bool UpdateAvailable { get; private set; }
+
+    /// <summary>设置侧边栏「关于」小红点（发现新版本显示 / 清除）。</summary>
+    public void SetUpdateAvailable(bool available)
+    {
+        UpdateAvailable = available;
+        void Apply()
+        {
+            try { AboutUpdateDot.Visibility = available ? Visibility.Visible : Visibility.Collapsed; } catch { }
+        }
+        if (_dq == null || _dq.HasThreadAccess) { Apply(); return; }
+        _dq.TryEnqueue(Apply);
+    }
+
+    /// <summary>启动自动检查更新：prefs.update_notify（默认开启）为真时执行，失败静默。</summary>
+    private async Task CheckUpdateOnStartupAsync()
+    {
+        try
+        {
+            if (!JsonHelpers.GetBool(_store.Prefs, "update_notify", true)) return;
+            var info = await UpdateService.FetchLatestAsync();
+            if (info == null || string.IsNullOrWhiteSpace(info.Tag)) return;
+            // 等待网络期间用户可能关闭了提醒更新开关
+            if (!JsonHelpers.GetBool(_store.Prefs, "update_notify", true)) return;
+            SetUpdateAvailable(UpdateService.IsNewer(info.Tag));
+        }
+        catch
+        {
+            // 启动自动检查失败不影响使用
+        }
+    }
+
+    /// <summary>设置页「提醒更新」开关变化：关闭立即隐藏小红点；开启则立即检查一次。</summary>
+    public async void OnUpdateReminderChanged(bool enabled)
+    {
+        if (!enabled)
+        {
+            SetUpdateAvailable(false);
+            return;
+        }
+        await CheckUpdateOnStartupAsync();
+    }
+
     private async Task ShowHistoryForShotAsync(string kind)
     {
         // 截图辅助：冷启动时 Frame 导航与页面加载可能晚于固定 1.5s 延迟，
@@ -895,6 +940,7 @@ public sealed partial class MainWindow : Window
             L($"page=settings current={ContentFrame.CurrentSourcePageType?.Name}");
             if (ContentFrame.Content is SettingsPage settingsPage)
             {
+                L($"update_notify={settingsPage.UpdateNotifyEnabled}");
                 L($"settings_scrollable={settingsPage.ScrollableHeight:0}");
                 L($"extend_image_loaded={settingsPage.HasExtendImage}");
                 settingsPage.ScrollToBottom();
@@ -1077,6 +1123,12 @@ public sealed partial class MainWindow : Window
             L($"page=about current={ContentFrame.CurrentSourcePageType?.Name}");
             if (ContentFrame.Content is AboutPage aboutPage) L($"about {aboutPage.Describe()}");
             L($"titlebar_subtitle=[{AppTitleBar.Subtitle}] title=[{Title}]");
+            SetUpdateAvailable(true);
+            await Task.Delay(60);
+            L($"update_dot_on visible={AboutUpdateDot.Visibility} available={UpdateAvailable}");
+            SetUpdateAvailable(false);
+            await Task.Delay(60);
+            L($"update_dot_off visible={AboutUpdateDot.Visibility} available={UpdateAvailable}");
 
             _store.ShowToast("自检提示", ToastKind.Info, 1500);
             await Task.Delay(300);

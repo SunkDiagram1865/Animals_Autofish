@@ -22,6 +22,9 @@ public sealed partial class SettingsPage : Page
     /// <summary>滚动位置（自检用）。</summary>
     public double VerticalOffset => SettingsScroll.VerticalOffset;
 
+    /// <summary>「提醒更新」开关状态（自检用）。</summary>
+    public bool UpdateNotifyEnabled => UpdateNotifyToggle.IsOn;
+
     public void ScrollToBottom()
     {
         SettingsScroll.ChangeView(null, SettingsScroll.ScrollableHeight, null);
@@ -110,6 +113,7 @@ public sealed partial class SettingsPage : Page
             TensionText.Text = $"{JsonHelpers.GetInt(cfg, "tension_min", 0)}% — {JsonHelpers.GetInt(cfg, "tension_max", 21)}%";
 
             MinimizeToggle.IsOn = JsonHelpers.GetBool(prefs, "minimize_on_start", false);
+            UpdateNotifyToggle.IsOn = JsonHelpers.GetBool(prefs, "update_notify", true);
             SetNumber(FocusIntervalBox, JsonHelpers.GetInt(cfg, "focus_interval_s", 5));
             FocusOnStartToggle.IsOn = JsonHelpers.GetBool(cfg, "focus_on_start", false);
             SetNumber(SellThresholdBox, JsonHelpers.GetInt(prefs, "sell_threshold", 20));
@@ -240,6 +244,15 @@ public sealed partial class SettingsPage : Page
         bool on = MinimizeToggle.IsOn;
         if (on == JsonHelpers.GetBool(_store.Prefs, "minimize_on_start", false)) return;
         await _store.SavePrefsAsync(new JsonObject { ["minimize_on_start"] = on });
+    }
+
+    private async void UpdateNotifyToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_syncing) return;
+        bool on = UpdateNotifyToggle.IsOn;
+        if (on == JsonHelpers.GetBool(_store.Prefs, "update_notify", true)) return;
+        await _store.SavePrefsAsync(new JsonObject { ["update_notify"] = on });
+        MainWindow.Instance?.OnUpdateReminderChanged(on);
     }
 
     private async void FocusIntervalBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)

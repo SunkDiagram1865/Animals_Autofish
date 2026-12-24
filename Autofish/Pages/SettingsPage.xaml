@@ -252,6 +252,13 @@
                 </ComboBox>
             </toolkit:SettingsCard>
 
+            <toolkit:SettingsCard Header="提醒更新" Description="每次打开程序自动检查更新，有新版本时在侧边栏「关于」显示小红点">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE895;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <ToggleSwitch x:Name="UpdateNotifyToggle" Toggled="UpdateNotifyToggle_Toggled" />
+            </toolkit:SettingsCard>
+
             <!-- 小鱼干统计 -->
             <TextBlock
                 Margin="0,16,0,8"
