@@ -158,7 +158,7 @@ models\ch_PP-OCRv4_det_infer.onnx / models\ch_PP-OCRv4_rec_infer.onnx
 makensis /DPAYLOAD="<payload 绝对路径>" /DOUTFILE="<输出 exe 路径>" installer\AutofishSetup.nsi
 ```
 
-安装包装到 `$LOCALAPPDATA\Autofish`、无需管理员权限；安装后生成 `uninstall.exe`（共 18 个文件）。卸载只删除程序文件，**保留** `config.json` / `prefs.json` / `logs\`。
+安装包装到 `$LOCALAPPDATA\Autofish`、无需管理员权限；安装后生成 `uninstall.exe`（共 18 个文件）。卸载只删除程序文件，**保留** `config.json` / `prefs.json` / `logs\` / `Screenshots\`（传奇品质截图，仅在触发截图时创建）。
 
 ---
 
