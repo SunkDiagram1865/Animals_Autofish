@@ -100,7 +100,7 @@ public sealed partial class SettingsPage : Page
             SetNumber(CastMsBox, JsonHelpers.GetDouble(cfg, "cast_ms", 900));
             SetNumber(WaitBiteBox, JsonHelpers.GetDouble(cfg, "wait_bite_timeout_s", 60));
             SetNumber(ReelTimeoutBox, JsonHelpers.GetDouble(cfg, "reel_timeout_s", 40));
-            SetNumber(CatchWaitBox, JsonHelpers.GetDouble(cfg, "catch_wait_ms", 1500));
+            SetNumber(CatchWaitBox, JsonHelpers.GetDouble(cfg, "catch_wait_ms", 1600));
             SetNumber(PollIntervalBox, JsonHelpers.GetDouble(cfg, "poll_interval_ms", 200));
             SetNumber(ExtendCountBox, JsonHelpers.GetDouble(cfg, "extend_count", 0));
 
@@ -164,7 +164,7 @@ public sealed partial class SettingsPage : Page
         => await SaveNumberAsync(sender, "reel_timeout_s", 5, 600, () => JsonHelpers.GetInt(_store.Config, "reel_timeout_s", 40));
 
     private async void CatchWaitBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
-        => await SaveNumberAsync(sender, "catch_wait_ms", 200, 10000, () => JsonHelpers.GetInt(_store.Config, "catch_wait_ms", 1500));
+        => await SaveNumberAsync(sender, "catch_wait_ms", 200, 10000, () => JsonHelpers.GetInt(_store.Config, "catch_wait_ms", 1600));
 
     private async void PollIntervalBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
         => await SaveNumberAsync(sender, "poll_interval_ms", 50, 2000, () => JsonHelpers.GetInt(_store.Config, "poll_interval_ms", 200));

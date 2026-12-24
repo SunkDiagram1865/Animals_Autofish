@@ -2,7 +2,7 @@
   "cast_ms": 900,
   "wait_bite_timeout_s": 60.0,
   "reel_timeout_s": 40.0,
-  "catch_wait_ms": 1500,
+  "catch_wait_ms": 1600,
   "poll_interval_ms": 200,
   "hotkey_start": "1",
   "hotkey_stop": "2",

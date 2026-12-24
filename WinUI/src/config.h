@@ -28,7 +28,7 @@ struct Config {
     int cast_ms = 900;
     double wait_bite_timeout_s = 60.0;
     double reel_timeout_s = 40.0;
-    int catch_wait_ms = 1500;
+    int catch_wait_ms = 1600;
     int poll_interval_ms = 200;
     std::string hotkey_start = "1";
     std::string hotkey_stop = "2";
