@@ -87,60 +87,6 @@
                     </Grid>
                 </Border>
 
-                <!-- GitHub 个人主页 -->
-                <Border
-                    Padding="20,16"
-                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1"
-                    CornerRadius="8">
-                    <Grid ColumnSpacing="14">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <Grid
-                            Grid.Column="0"
-                            Width="64"
-                            Height="64"
-                            VerticalAlignment="Center">
-                            <Ellipse Fill="{ThemeResource SubtleFillColorSecondaryBrush}" />
-                            <Ellipse>
-                                <Ellipse.Fill>
-                                    <ImageBrush x:Name="AvatarBrush" Stretch="UniformToFill" />
-                                </Ellipse.Fill>
-                            </Ellipse>
-                        </Grid>
-                        <StackPanel
-                            Grid.Column="1"
-                            VerticalAlignment="Center"
-                            Spacing="2">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <TextBlock
-                                    FontSize="16"
-                                    FontWeight="SemiBold"
-                                    Text="cy sunk" />
-                                <TextBlock
-                                    VerticalAlignment="Bottom"
-                                    FontSize="12"
-                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                    Text="@SunkDiagram1865" />
-                            </StackPanel>
-                            <TextBlock
-                                FontSize="12"
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                Text="初始之音，响彻未来！"
-                                TextWrapping="Wrap" />
-                        </StackPanel>
-                        <Button
-                            Grid.Column="2"
-                            VerticalAlignment="Center"
-                            Click="OpenGithubProfile_Click"
-                            Content="打开 GitHub 主页" />
-                    </Grid>
-                </Border>
-
                 <!-- 检查更新 -->
                 <Border
                     Padding="20,16"
@@ -242,6 +188,60 @@
                             VerticalAlignment="Center"
                             Click="OpenRepo_Click"
                             Content="打开 GitHub" />
+                    </Grid>
+                </Border>
+
+                <!-- GitHub 个人主页 -->
+                <Border
+                    Padding="20,16"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8">
+                    <Grid ColumnSpacing="14">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid
+                            Grid.Column="0"
+                            Width="64"
+                            Height="64"
+                            VerticalAlignment="Center">
+                            <Ellipse Fill="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                            <Ellipse>
+                                <Ellipse.Fill>
+                                    <ImageBrush x:Name="AvatarBrush" Stretch="UniformToFill" />
+                                </Ellipse.Fill>
+                            </Ellipse>
+                        </Grid>
+                        <StackPanel
+                            Grid.Column="1"
+                            VerticalAlignment="Center"
+                            Spacing="2">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock
+                                    FontSize="16"
+                                    FontWeight="SemiBold"
+                                    Text="cy sunk" />
+                                <TextBlock
+                                    VerticalAlignment="Bottom"
+                                    FontSize="12"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Text="@SunkDiagram1865" />
+                            </StackPanel>
+                            <TextBlock
+                                FontSize="12"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Text="初始之音，响彻未来！"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                        <Button
+                            Grid.Column="2"
+                            VerticalAlignment="Center"
+                            Click="OpenGithubProfile_Click"
+                            Content="打开 GitHub 主页" />
                     </Grid>
                 </Border>
 
