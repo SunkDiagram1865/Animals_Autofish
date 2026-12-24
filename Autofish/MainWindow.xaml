@@ -141,8 +141,13 @@
                 <Image
                     x:Name="ZoomImage"
                     HorizontalAlignment="Left"
+                    RenderTransformOrigin="0,0"
                     Stretch="None"
-                    VerticalAlignment="Top" />
+                    VerticalAlignment="Top">
+                    <Image.RenderTransform>
+                        <ScaleTransform x:Name="ZoomScaleT" />
+                    </Image.RenderTransform>
+                </Image>
             </Canvas>
             <TextBlock
                 x:Name="ZoomCaption"

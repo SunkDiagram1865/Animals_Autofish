@@ -333,8 +333,10 @@ public sealed partial class MainWindow : Window
         double vh = Math.Max(1, ZoomStage.ActualHeight);
         double w = _zoomBaseW * _zoomScale;
         double h = _zoomBaseH * _zoomScale;
-        ZoomImage.Width = w;
-        ZoomImage.Height = h;
+        ZoomImage.Width = _zoomBaseW;
+        ZoomImage.Height = _zoomBaseH;
+        ZoomScaleT.ScaleX = _zoomScale;
+        ZoomScaleT.ScaleY = _zoomScale;
         Canvas.SetLeft(ZoomImage, (vw - w) / 2);
         Canvas.SetTop(ZoomImage, (vh - h) / 2);
         UpdateZoomCaption();
@@ -378,10 +380,8 @@ public sealed partial class MainWindow : Window
         double rx = (p.X - left) / old;
         double ry = (p.Y - top) / old;
         _zoomScale = next;
-        double w = _zoomBaseW * next;
-        double h = _zoomBaseH * next;
-        ZoomImage.Width = w;
-        ZoomImage.Height = h;
+        ZoomScaleT.ScaleX = next;
+        ZoomScaleT.ScaleY = next;
         Canvas.SetLeft(ZoomImage, p.X - rx * next);
         Canvas.SetTop(ZoomImage, p.Y - ry * next);
         UpdateZoomCaption();
@@ -459,7 +459,8 @@ public sealed partial class MainWindow : Window
     {
         return $"stage={ZoomStage.ActualWidth:0}x{ZoomStage.ActualHeight:0} " +
                $"zoom={(ZoomOverlay.Visibility == Visibility.Visible ? "open" : "closed")} scale={_zoomScale:0.00} " +
-               $"img={ZoomImage.Width:0}x{ZoomImage.Height:0} pan={Canvas.GetLeft(ZoomImage):0},{Canvas.GetTop(ZoomImage):0} " +
+               $"img={ZoomImage.Width * ZoomScaleT.ScaleX:0}x{ZoomImage.Height * ZoomScaleT.ScaleY:0} " +
+               $"pan={Canvas.GetLeft(ZoomImage):0},{Canvas.GetTop(ZoomImage):0} " +
                $"caption=[{ZoomCaption.Text}]";
     }
 
