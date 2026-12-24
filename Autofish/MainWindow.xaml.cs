@@ -40,6 +40,7 @@ public sealed partial class MainWindow : Window
     private bool _dragging;
     private Point _dragStart, _panStart;
     private string _zoomFileName = "";
+    private string _zoomFileSize = "";
 
     public MainWindow()
     {
@@ -310,6 +311,8 @@ public sealed partial class MainWindow : Window
         _zoomBaseW = Math.Max(1, full.PixelWidth);
         _zoomBaseH = Math.Max(1, full.PixelHeight);
         _zoomFileName = fileName;
+        try { _zoomFileSize = FormatFileSize(new FileInfo(path).Length); }
+        catch { _zoomFileSize = ""; }
         _dragging = false;
         ZoomImage.Source = full;
         ZoomOverlay.Visibility = Visibility.Visible;
@@ -337,9 +340,16 @@ public sealed partial class MainWindow : Window
         UpdateZoomCaption();
     }
 
+    private static string FormatFileSize(long bytes)
+    {
+        if (bytes < 1024) return $"{bytes} B";
+        if (bytes < 1024 * 1024) return $"{bytes / 1024.0:0.#} KB";
+        return $"{bytes / (1024.0 * 1024.0):0.##} MB";
+    }
+
     private void UpdateZoomCaption()
     {
-        ZoomCaption.Text = $"{_zoomFileName} · {Math.Round(_zoomScale * 100)}% · 滚轮缩放 / 左键拖动 / Esc 关闭";
+        ZoomCaption.Text = $"{_zoomFileName} · {Math.Round(_zoomScale * 100)}% · {_zoomFileSize}";
     }
 
     private void ZoomOverlay_PointerWheelChanged(object sender, PointerRoutedEventArgs e)
@@ -449,7 +459,8 @@ public sealed partial class MainWindow : Window
     {
         return $"stage={ZoomStage.ActualWidth:0}x{ZoomStage.ActualHeight:0} " +
                $"zoom={(ZoomOverlay.Visibility == Visibility.Visible ? "open" : "closed")} scale={_zoomScale:0.00} " +
-               $"img={ZoomImage.Width:0}x{ZoomImage.Height:0} pan={Canvas.GetLeft(ZoomImage):0},{Canvas.GetTop(ZoomImage):0}";
+               $"img={ZoomImage.Width:0}x{ZoomImage.Height:0} pan={Canvas.GetLeft(ZoomImage):0},{Canvas.GetTop(ZoomImage):0} " +
+               $"caption=[{ZoomCaption.Text}]";
     }
 
     private void ApplyStartupArgs()
