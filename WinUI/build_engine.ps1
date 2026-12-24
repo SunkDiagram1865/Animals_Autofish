@@ -1,5 +1,5 @@
-# Build AutofishEngine.exe (headless backend for the Vue web shell).
-# Reuses the existing bot/OCR/hotkey sources in ..\src and links onnxruntime (dll already in dist).
+# Build AutofishEngine.exe (headless backend for the C#/XAML desktop app).
+# Compiles the bot/OCR/hotkey/overlay sources in .\src and links onnxruntime.
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 $src  = Join-Path $root "src"

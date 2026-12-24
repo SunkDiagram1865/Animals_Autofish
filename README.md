@@ -55,7 +55,7 @@
 │  AutofishEngine.exe   C++20 · 无窗口          │
 │  Bot / Recognizer / OCR(ONNX) / InputCtl      │
 │  Hotkeys / RoiOverlay / ToastOverlay / Logger │
-│  ← 读取 config.json、models\*.onnx、assets    │
+│  ← 读取 config.json、models\*.onnx            │
 └──────────────────────────────────────────────┘
 ```
 
@@ -88,14 +88,10 @@ Animals_Autofish/
 │  ├─ Services/                EngineClient.cs / AppStore.cs
 │  └─ Assets/                  icon.ico / extend_dialog.jpg / tension_bg.jpg
 ├─ WinUI/                       C++ 引擎
-│  ├─ src/                     13 个 .cpp + 13 个 .h（Bot、Recognizer、OCR、输入、热键、
+│  ├─ src/                     12 个 .cpp + 13 个 .h（Bot、Recognizer、OCR、输入、热键、
 │  │                          ROI/Toast 覆盖层、配置、日志、JSON、Win32 工具）
-│  │                          main.cpp 为旧单进程 WinUI 版，当前不参与引擎构建
 │  ├─ engine/engine_main.cpp   引擎入口：HTTP 服务、事件分发、do_start/do_stop
-│  ├─ assets/                  图标、站位示意图、自检样本图
-│  ├─ app.manifest / app.rc    历史单进程版资源
-│  ├─ build_engine.ps1         当前引擎构建脚本
-│  └─ build.ps1                历史单进程版构建脚本
+│  └─ build_engine.ps1         引擎构建脚本
 ├─ installer/AutofishSetup.nsi  NSIS 安装包脚本（MUI2，当前用户安装，卸载保留用户数据）
 └─ md_pic/                      README 界面截图
 ```
@@ -186,7 +182,7 @@ makensis /DPAYLOAD="<payload 绝对路径>" /DOUTFILE="<输出 exe 路径>" inst
 | 阶段 | 文档章节 | 技术 | 状态 |
 |---|---|---|---|
 | Python 补丁版 | §1–9 | 改写 v4.1 exe 内 PYZ 字节码 + 重封 CArchive | 历史 |
-| C++/WinRT 重写 | §10–13 | WinUI 3 单进程原生（`WinUI/src/main.cpp`） | 历史参考，源码保留 |
+| C++/WinRT 重写 | §10–13 | WinUI 3 单进程原生 | 历史（已清理） |
 | Vue 网页套壳 | §14 | WebView2 + Node 桥接 | 弃用归档，不在本仓库 |
 | C#/XAML 原生版 | §15 | WinUI-Gallery 基准 + 复用 C++ 引擎 | **当前主线** |
 
