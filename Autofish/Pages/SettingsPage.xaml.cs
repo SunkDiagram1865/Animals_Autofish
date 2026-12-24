@@ -105,6 +105,7 @@ public sealed partial class SettingsPage : Page
             SetNumber(ExtendCountBox, JsonHelpers.GetDouble(cfg, "extend_count", 0));
 
             VerifyHintToggle.IsOn = JsonHelpers.GetBool(cfg, "verify_bottom_hint", true);
+            LegendaryScreenshotToggle.IsOn = JsonHelpers.GetBool(cfg, "legendary_screenshot", false);
             TensionToggle.IsOn = JsonHelpers.GetBool(cfg, "tension_enabled", true);
             TensionText.Text = $"{JsonHelpers.GetInt(cfg, "tension_min", 0)}% — {JsonHelpers.GetInt(cfg, "tension_max", 21)}%";
 
@@ -177,6 +178,14 @@ public sealed partial class SettingsPage : Page
         bool on = VerifyHintToggle.IsOn;
         if (on == JsonHelpers.GetBool(_store.Config, "verify_bottom_hint", true)) return;
         await _store.SaveConfigAsync(new JsonObject { ["verify_bottom_hint"] = on });
+    }
+
+    private async void LegendaryScreenshotToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_syncing) return;
+        bool on = LegendaryScreenshotToggle.IsOn;
+        if (on == JsonHelpers.GetBool(_store.Config, "legendary_screenshot", false)) return;
+        await _store.SaveConfigAsync(new JsonObject { ["legendary_screenshot"] = on });
     }
 
     // ==================== 收竿张力 ====================
