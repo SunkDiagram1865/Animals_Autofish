@@ -591,11 +591,11 @@ Config Bot::cfg_now() {
     return cfg_;
 }
 
-// 钓到传奇品质后，在下一次真正抛竿前 500ms 截取游戏窗口客户区；
+// 钓到传奇品质后，1400ms 截取游戏窗口客户区；
 // Screenshots 目录只在真的要写图时才创建，已存在则直接写入；文件名 YYYYMMDD_NNN.png。
-void Bot::capture_legendary_before_cast(const Config& cfg) {
+void Bot::capture_legendary_after_catch(const Config& cfg) {
     (void)cfg;
-    if (!sleep_ms(500)) return;
+    if (!sleep_ms(1400)) return;
     if (stop_requested_) return;
     Image shot = grab_screen_rect(rect_L_, rect_T_, rect_W_, rect_H_);
     if (shot.empty()) {
@@ -682,10 +682,6 @@ BotState Bot::do_cast() {
         } else if (hs == "unknown" && !hint.text.empty()) {
             log.debug(fmt_str("底部提示未能归类：「%s」", hint.text.c_str()));
         }
-    }
-    if (cfg.legendary_screenshot && legendary_pending_) {
-        legendary_pending_ = false;
-        capture_legendary_before_cast(cfg);
     }
     mouse.left_down();
     bool ok = sleep_ms(cfg.cast_ms);
@@ -893,7 +889,7 @@ BotState Bot::do_reel() {
                 log.info(fmt_str("钓到了 %s（%s 千克）！", name.c_str(), w.c_str()));
                 if (obs.banner_text.find("传奇") != std::string::npos || name.rfind("传奇 ", 0) == 0) {
                     legendary_pending_ = true;
-                    log.info("钓到传奇品质，将在下一次抛竿前 500ms 截图");
+                    log.info("钓到传奇品质，将在 1400ms 后截图");
                 }
                 emit_stats();
                 return BotState::CAUGHT;
@@ -950,6 +946,10 @@ BotState Bot::do_reel() {
 
 BotState Bot::do_caught() {
     mouse.left_up();
+    if (cfg_.legendary_screenshot && legendary_pending_) {
+        legendary_pending_ = false;
+        capture_legendary_after_catch(cfg_);
+    }
     if (!sleep_ms(350)) return NONE_STATE;
     mouse.click(60);
     log.info("点按左键收鱼");

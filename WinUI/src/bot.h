@@ -103,10 +103,10 @@ public:
     void stats_clear();
     // 仅测试钩子（引擎自测用，正常流程不会调用）：向统计追加一条渔获
     void stats_push_fish_for_test(const FishEntry& e);
-    // 仅测试钩子：直接触发一次传奇截图；正常流程由 do_cast 调用
-    void capture_legendary_before_cast_for_test(const Config& cfg, int L, int T, int W, int H) {
+    // 仅测试钩子：直接触发一次传奇截图；正常流程由 do_caught 调用
+    void capture_legendary_after_catch_for_test(const Config& cfg, int L, int T, int W, int H) {
         rect_L_ = L; rect_T_ = T; rect_W_ = W; rect_H_ = H;
-        capture_legendary_before_cast(cfg);
+        capture_legendary_after_catch(cfg);
     }
 
     std::string last_error;
@@ -156,7 +156,7 @@ private:
     void run();
     void fail(const std::string& msg);
     Config cfg_now();
-    void capture_legendary_before_cast(const Config& cfg);
+    void capture_legendary_after_catch(const Config& cfg);
     Target extend_target(const Obs& obs);
     BotState do_cast();
     BotState do_wait_bite();
