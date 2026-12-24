@@ -58,6 +58,7 @@ public sealed partial class AboutPage : Page
         Loaded += async (_, _) =>
         {
             _pageLoaded = true;
+            if (MainWindow.Instance != null) MainWindow.Instance.Closed += OnMainWindowClosed;
             _pageCts?.Cancel();
             _pageCts = new CancellationTokenSource();
             _ = LoadGithubProfileAsync(_pageCts.Token);
@@ -73,10 +74,19 @@ public sealed partial class AboutPage : Page
         {
             _pageLoaded = false;
             _profileLoaded = false;
+            if (MainWindow.Instance != null) MainWindow.Instance.Closed -= OnMainWindowClosed;
             try { _pageCts?.Cancel(); } catch { }
             _pageCts?.Dispose();
             _pageCts = null;
         };
+    }
+
+    private void OnMainWindowClosed(object sender, WindowEventArgs args)
+    {
+        // 窗口关闭时页面不一定先触发 Unloaded：这里立即标记并取消在途请求，避免关闭后回写 UI 导致 fail-fast
+        _pageLoaded = false;
+        _profileLoaded = false;
+        try { _pageCts?.Cancel(); } catch { }
     }
 
     private async void CheckUpdate_Click(object sender, RoutedEventArgs e) => await CheckUpdateAsync();
@@ -182,6 +192,7 @@ public sealed partial class AboutPage : Page
 
     private void SetStatus(InfoBarSeverity severity, string message)
     {
+        if (!_pageLoaded) return;
         UpdateBar.Severity = severity;
         UpdateBar.Message = message;
         UpdateBar.IsOpen = true;
@@ -209,7 +220,8 @@ public sealed partial class AboutPage : Page
                 ReadmeStatusText.Text = $"加载 GitHub 自我介绍失败（HTTP {(int)resp.StatusCode}）";
                 return;
             }
-            var root = JsonNode.Parse(await resp.Content.ReadAsStringAsync()) as JsonObject;
+            var root = JsonNode.Parse(await resp.Content.ReadAsStringAsync(ct)) as JsonObject;
+            if (ct.IsCancellationRequested || !_pageLoaded) return;
             var b64 = JsonHelpers.GetString(root, "content", "");
             if (string.IsNullOrWhiteSpace(b64))
             {
