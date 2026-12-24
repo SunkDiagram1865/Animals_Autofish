@@ -145,7 +145,7 @@
                 <ToggleSwitch x:Name="VerifyHintToggle" Toggled="VerifyHintToggle_Toggled" />
             </toolkit:SettingsCard>
 
-            <toolkit:SettingsCard Header="钓到传奇品质截图" Description="钓到传奇品质后，下一次抛竿前 500 毫秒截取游戏窗口，保存到程序目录 ./Screenshots/年月日_序号.png（默认关闭）">
+            <toolkit:SettingsCard Header="钓到传奇品质截图" Description="钓到传奇品质后，1400 毫秒截取游戏窗口，保存到程序目录 ./Screenshots/年月日_序号.png（默认关闭）">
                 <toolkit:SettingsCard.HeaderIcon>
                     <FontIcon Glyph="&#xE722;" />
                 </toolkit:SettingsCard.HeaderIcon>
