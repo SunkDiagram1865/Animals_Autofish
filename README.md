@@ -98,9 +98,6 @@ Animals_Autofish/
 │  ├─ build_engine.ps1         当前引擎构建脚本
 │  └─ build.ps1                历史单进程版构建脚本
 ├─ installer/AutofishSetup.nsi  NSIS 安装包脚本（MUI2，当前用户安装，卸载保留用户数据）
-├─ tools/
-│  ├─ hidden_run.py             隐藏桌面运行器（不打扰当前桌面）
-│  └─ probe/                    7 个隐藏桌面验证探针（toast / ROI / 端到端链路）
 └─ md_pic/                      README 界面截图
 ```
 
@@ -119,7 +116,6 @@ Animals_Autofish/
 | OCR 模型 | PaddleOCR `ch_PP-OCRv4_det_infer.onnx` + `ch_PP-OCRv4_rec_infer.onnx`（放到数据目录 `models\`） |
 | VC 运行库 | `concrt140.dll`、`msvcp140*.dll`、`vcruntime140*.dll`（随 VC++ 运行库分发） |
 | NSIS | 3.10，含 `MUI2.nsh` / `LogicLib.nsh` |
-| Python 3 | 仅用于 `tools/` 下的验证脚本 |
 
 > `WinUI/build_engine.ps1` 顶部 `MSVC`/`SDK`/`sdkVer` 为本机绝对路径，`$deps` 取 `../_deps`。换机器时按需修改这三个变量，并把 ONNX Runtime 原生包解到 `_deps/onnxruntime`。
 
@@ -181,22 +177,6 @@ makensis /DPAYLOAD="<payload 绝对路径>" /DOUTFILE="<输出 exe 路径>" inst
 ---
 
 ## 验证
-
-所有 GUI 验证走**隐藏桌面**（`CreateDesktopW` + `SetThreadDesktop` + `lpDesktop` 启动进程 + 隔离端口），不打扰当前桌面；脚本位于 `tools/`：
-
-```powershell
-# 全场景顶部提示（6 场景：自动消失/常驻/点击与接口关闭）
-python tools\probe\toast_all_verify.py "<AutofishEngine.exe 路径>" "<截图路径>"
-
-# 真实事件链路（bot emit -> 回调 -> 卡片）
-python tools\probe\toast_emit_verify.py "<AutofishEngine.exe 路径>" stop
-python tools\probe\toast_emit_verify.py "<AutofishEngine.exe 路径>" error
-
-# 主程序端到端：启动 Autofish.exe，确认它拉起新引擎且提示生效
-python tools\probe\e2e_main_toast_verify.py "<Autofish.exe 路径>"
-
-# 其余：toast_verify.py / roi_overlay_verify.py / roi_button_e2e.py / dialog_pos.py
-```
 
 前端自检：`Autofish.exe --selftest=1`（配合隔离端口与 `AUTOFISH_DATA_DIR`，成功输出 `SELFTEST_OK`、exit 0）。
 
