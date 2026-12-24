@@ -151,6 +151,7 @@ private:
     void run();
     void fail(const std::string& msg);
     Config cfg_now();
+    void capture_legendary_before_cast(const Config& cfg);
     Target extend_target(const Obs& obs);
     BotState do_cast();
     BotState do_wait_bite();
@@ -182,6 +183,7 @@ private:
 
     int rect_L_ = 0, rect_T_ = 0, rect_W_ = 0, rect_H_ = 0;
     int extend_remaining_ = 0;
+    bool legendary_pending_ = false;
     std::mutex cache_mu_;
     std::map<std::string, TextRes> cache_;
     std::vector<std::string> watch_plan_;

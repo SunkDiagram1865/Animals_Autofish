@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <cwchar>
 #include <stdexcept>
 
 static const BotState NONE_STATE = (BotState)-1;
@@ -314,6 +315,7 @@ bool Bot::start(HWND hwnd) {
     hwnd_ = hwnd;
     stop_requested_ = false;
     extend_remaining_ = (int)cfg_.extend_count;
+    legendary_pending_ = false;
     {
         std::lock_guard<std::mutex> g(stats_mu_);
         stats_.start_time = now_unix();
@@ -589,6 +591,56 @@ Config Bot::cfg_now() {
     return cfg_;
 }
 
+// 钓到传奇品质后，在下一次真正抛竿前 500ms 截取游戏窗口客户区；
+// Screenshots 目录只在真的要写图时才创建，已存在则直接写入；文件名 YYYYMMDD_NNN.png。
+void Bot::capture_legendary_before_cast(const Config& cfg) {
+    (void)cfg;
+    if (!sleep_ms(500)) return;
+    if (stop_requested_) return;
+    Image shot = grab_screen_rect(rect_L_, rect_T_, rect_W_, rect_H_);
+    if (shot.empty()) {
+        log.warn("传奇截图失败：无法抓取游戏窗口画面");
+        return;
+    }
+    std::wstring dir = join_path(exe_dir(), L"Screenshots");
+    if (!path_exists(dir) && !ensure_dir(dir)) {
+        log.warn(fmt_str("传奇截图失败：无法创建目录 %s", w_to_u8(dir).c_str()));
+        return;
+    }
+    SYSTEMTIME st{};
+    GetLocalTime(&st);
+    wchar_t day[32];
+    swprintf_s(day, L"%04d%02d%02d", st.wYear, st.wMonth, st.wDay);
+    std::wstring prefix = std::wstring(day) + L"_";
+    int seq = 1;
+    WIN32_FIND_DATAW fd{};
+    HANDLE h = FindFirstFileW(join_path(dir, prefix + L"*.png").c_str(), &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            const wchar_t* s = fd.cFileName + prefix.size();
+            int n = 0, cnt = 0;
+            while (cnt < 9 && s[cnt] >= L'0' && s[cnt] <= L'9') {
+                n = n * 10 + (s[cnt] - L'0');
+                cnt++;
+            }
+            if (cnt > 0 && wcscmp(s + cnt, L".png") == 0 && n >= seq) seq = n + 1;
+        } while (FindNextFileW(h, &fd));
+        FindClose(h);
+    }
+    std::wstring path;
+    for (int guard = 0; guard < 1000; guard++) {
+        wchar_t num[16];
+        swprintf_s(num, L"%03d", seq + guard);
+        path = join_path(dir, prefix + num + L".png");
+        if (!path_exists(path)) break;
+    }
+    if (save_image_png(shot, path)) {
+        log.info(fmt_str("已保存传奇截图：%s", w_to_u8(path).c_str()));
+    } else {
+        log.warn(fmt_str("传奇截图失败：无法写入 %s", w_to_u8(path).c_str()));
+    }
+}
+
 Bot::Target Bot::extend_target(const Obs& obs) {
     Target t;
     double L = rect_L_, T = rect_T_, W = rect_W_, H = rect_H_;
@@ -630,6 +682,10 @@ BotState Bot::do_cast() {
         } else if (hs == "unknown" && !hint.text.empty()) {
             log.debug(fmt_str("底部提示未能归类：「%s」", hint.text.c_str()));
         }
+    }
+    if (cfg.legendary_screenshot && legendary_pending_) {
+        legendary_pending_ = false;
+        capture_legendary_before_cast(cfg);
     }
     mouse.left_down();
     bool ok = sleep_ms(cfg.cast_ms);
@@ -835,6 +891,10 @@ BotState Bot::do_reel() {
                 // §15.21 曾为去掉鱼名里的 ★ 连这条整行日志一起删除；parse_fish 已剔除
                 // ★/☆，这里恢复「钓到了什么鱼」的输出，星号仍不出现。
                 log.info(fmt_str("钓到了 %s（%s 千克）！", name.c_str(), w.c_str()));
+                if (obs.banner_text.find("传奇") != std::string::npos || name.rfind("传奇 ", 0) == 0) {
+                    legendary_pending_ = true;
+                    log.info("钓到传奇品质，将在下一次抛竿前 500ms 截图");
+                }
                 emit_stats();
                 return BotState::CAUGHT;
             }
