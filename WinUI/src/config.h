@@ -35,6 +35,7 @@ struct Config {
     std::string hotkey_focus = "3";
     int focus_interval_s = 5;
     bool focus_on_start = false;
+    bool legendary_screenshot = false;
     int extend_count = 0;
     bool verify_bottom_hint = true;
     bool sound_pc = true;

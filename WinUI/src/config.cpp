@@ -96,6 +96,7 @@ static Config config_from_json(const Json& d) {
     if (has("hotkey_focus")) c.hotkey_focus = d.get("hotkey_focus").as_str(c.hotkey_focus);
     if (has("focus_interval_s")) c.focus_interval_s = (int)d.get("focus_interval_s").as_num(c.focus_interval_s);
     if (has("focus_on_start")) c.focus_on_start = d.get("focus_on_start").as_bool(c.focus_on_start);
+    if (has("legendary_screenshot")) c.legendary_screenshot = d.get("legendary_screenshot").as_bool(c.legendary_screenshot);
     if (has("extend_count")) c.extend_count = (int)d.get("extend_count").as_num(c.extend_count);
     if (has("verify_bottom_hint")) c.verify_bottom_hint = d.get("verify_bottom_hint").as_bool(c.verify_bottom_hint);
     if (has("sound_pc")) c.sound_pc = d.get("sound_pc").as_bool(c.sound_pc);
@@ -132,6 +133,7 @@ static Json config_to_json(const Config& c) {
     d.set("hotkey_focus", Json::str(c.hotkey_focus));
     d.set("focus_interval_s", Json::integer(c.focus_interval_s));
     d.set("focus_on_start", Json::boolean(c.focus_on_start));
+    d.set("legendary_screenshot", Json::boolean(c.legendary_screenshot));
     d.set("extend_count", Json::integer(c.extend_count));
     d.set("verify_bottom_hint", Json::boolean(c.verify_bottom_hint));
     d.set("sound_pc", Json::boolean(c.sound_pc));

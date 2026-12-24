@@ -9,6 +9,7 @@
   "hotkey_focus": "3",
   "focus_interval_s": 5,
   "focus_on_start": false,
+  "legendary_screenshot": false,
   "extend_count": 0,
   "verify_bottom_hint": true,
   "sound_pc": true,

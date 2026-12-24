@@ -641,6 +641,7 @@ static void apply_patch_to_cfg(Config& c, const Json& p) {
     if (p.has("hotkey_focus")) c.hotkey_focus = p.get("hotkey_focus").as_str(c.hotkey_focus);
     if (p.has("focus_interval_s")) c.focus_interval_s = clamp_i((int)p.get("focus_interval_s").as_int(c.focus_interval_s), 1, 3600);
     if (p.has("focus_on_start")) c.focus_on_start = p.get("focus_on_start").as_bool(c.focus_on_start);
+    if (p.has("legendary_screenshot")) c.legendary_screenshot = p.get("legendary_screenshot").as_bool(c.legendary_screenshot);
     if (p.has("extend_count")) c.extend_count = clamp_i((int)p.get("extend_count").as_int(c.extend_count), -1, 9999);
     if (p.has("verify_bottom_hint")) c.verify_bottom_hint = p.get("verify_bottom_hint").as_bool(c.verify_bottom_hint);
     if (p.has("sound_pc")) c.sound_pc = p.get("sound_pc").as_bool(c.sound_pc);
