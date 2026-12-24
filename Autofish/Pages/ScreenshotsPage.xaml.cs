@@ -32,6 +32,8 @@ public sealed partial class ScreenshotsPage : Page
     private List<ShotItem> _items = new();
     private double _zoomBaseW, _zoomBaseH, _zoomScale = 1.0;
     private string _zoomFileName = "";
+    private string _dirSignature = "";
+    private DispatcherTimer? _watchTimer;
 
     /// <summary>截图目录与引擎 exe_dir()/Screenshots 一致，仅在实际截图时由引擎创建。</summary>
     public static string ScreenshotDir => Path.Combine(AppPaths.ExeDir, "Screenshots");
@@ -45,8 +47,61 @@ public sealed partial class ScreenshotsPage : Page
         {
             _loaded = true;
             await RefreshAsync();
+            _dirSignature = DirSignature();
+            // 目录内容（新增/删除/修改）变化时自动刷新，无需手动点刷新
+            _watchTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(800) };
+            _watchTimer.Tick += async (_, _) =>
+            {
+                string sig = DirSignature();
+                if (sig == _dirSignature) return;
+                _dirSignature = sig;
+                await RefreshAsync();
+            };
+            _watchTimer.Start();
+        };
+        Unloaded += (_, _) =>
+        {
+            _watchTimer?.Stop();
+            _watchTimer = null;
         };
     }
+
+    private static string DirSignature()
+    {
+        string dir = ScreenshotDir;
+        if (!Directory.Exists(dir)) return "";
+        try
+        {
+            return string.Join(";", Directory.EnumerateFiles(dir)
+                .Where(p => ImageExts.Contains(Path.GetExtension(p), StringComparer.OrdinalIgnoreCase))
+                .Select(p =>
+                {
+                    var fi = new FileInfo(p);
+                    return $"{fi.Name}|{fi.LastWriteTimeUtc.Ticks}|{fi.Length}";
+                })
+                .OrderBy(s => s, StringComparer.Ordinal));
+        }
+        catch
+        {
+            return "";
+        }
+    }
+
+    /// <summary>按可用宽度均分列宽，避免固定 220px 卡片在右侧留下放不下一列的空白。</summary>
+    private void UpdateGridColumns()
+    {
+        if (ShotGrid.ItemsPanelRoot is not ItemsWrapGrid wrap) return;
+        double avail = ShotGrid.ActualWidth - 32; // GridView 左右 Padding 各 16
+        if (avail <= 0) return;
+        const double gap = 8;
+        const double minCard = 190;
+        const double maxCard = 280;
+        int cols = Math.Max(1, (int)Math.Floor((avail + gap) / (minCard + gap)));
+        double itemWidth = Math.Clamp((avail - gap * (cols - 1)) / cols, minCard, maxCard);
+        wrap.ItemWidth = itemWidth;
+    }
+
+    private void ShotGrid_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateGridColumns();
 
     private async Task RefreshAsync()
     {
@@ -86,6 +141,8 @@ public sealed partial class ScreenshotsPage : Page
             ShotGrid.ItemsSource = _items;
             CountText.Text = $"共 {_items.Count} 张";
             EmptyText.Visibility = _items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            UpdateGridColumns();
+            _dirSignature = DirSignature();
         }
         finally
         {
@@ -134,8 +191,6 @@ public sealed partial class ScreenshotsPage : Page
         SortOrderButton.Content = _descending ? "降序 ↓" : "升序 ↑";
         await RefreshAsync();
     }
-
-    private async void RefreshButton_Click(object sender, RoutedEventArgs e) => await RefreshAsync();
 
     private async void ShotGrid_ItemClick(object sender, ItemClickEventArgs e)
     {
@@ -238,8 +293,9 @@ public sealed partial class ScreenshotsPage : Page
     public string DescribeState()
     {
         string first = _items.Count > 0 ? _items[0].FileName : "(none)";
+        double itemW = (ShotGrid.ItemsPanelRoot as ItemsWrapGrid)?.ItemWidth ?? 0;
         return $"count={_items.Count} by={(SortByCombo.SelectedIndex == 0 ? "date" : "name")} " +
-               $"order={(_descending ? "desc" : "asc")} first={first} " +
+               $"order={(_descending ? "desc" : "asc")} first={first} itemW={itemW:0} " +
                $"zoom={(ZoomOverlay.Visibility == Visibility.Visible ? "open" : "closed")} scale={_zoomScale:0.00}";
     }
 }

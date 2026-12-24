@@ -57,7 +57,6 @@
                             MinWidth="78"
                             Click="SortOrderButton_Click"
                             Content="降序 ↓" />
-                        <Button Click="RefreshButton_Click" Content="刷新" />
                     </StackPanel>
                 </Grid>
 
@@ -69,10 +68,16 @@
                         VerticalAlignment="Stretch"
                         IsItemClickEnabled="True"
                         ItemClick="ShotGrid_ItemClick"
-                        SelectionMode="None">
+                        SelectionMode="None"
+                        SizeChanged="ShotGrid_SizeChanged">
+                        <GridView.ItemContainerStyle>
+                            <Style TargetType="GridViewItem" BasedOn="{StaticResource DefaultGridViewItemStyle}">
+                                <Setter Property="Margin" Value="0" />
+                            </Style>
+                        </GridView.ItemContainerStyle>
                         <GridView.ItemTemplate>
                             <DataTemplate x:DataType="local:ShotItem">
-                                <StackPanel Width="220" Spacing="6" Padding="4">
+                                <StackPanel HorizontalAlignment="Stretch" Spacing="6" Padding="4">
                                     <Border
                                         Height="136"
                                         Background="{ThemeResource SubtleFillColorSecondaryBrush}"
