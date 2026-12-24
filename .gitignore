@@ -39,3 +39,6 @@ prefs.json
 .idea/
 .DS_Store
 Thumbs.db
+
+# ---- 交接文档 ----
+docs/
