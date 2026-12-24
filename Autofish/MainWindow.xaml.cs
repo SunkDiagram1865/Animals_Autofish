@@ -243,6 +243,7 @@ public sealed partial class MainWindow : Window
                 "stats" => typeof(StatsPage),
                 "driedfish" => typeof(DriedFishPage),
                 "console" => typeof(ConsolePage),
+                "screenshots" => typeof(ScreenshotsPage),
                 "settings" => typeof(SettingsPage),
                 _ => null
             };
@@ -274,6 +275,7 @@ public sealed partial class MainWindow : Window
                 case "stats": NavView.SelectedItem = StatsItem; break;
                 case "driedfish": NavView.SelectedItem = DriedFishItem; break;
                 case "console": NavView.SelectedItem = ConsoleItem; break;
+                case "screenshots": NavView.SelectedItem = ScreenshotsItem; break;
                 case "settings": NavView.SelectedItem = SettingsItem; break;
                 default: NavView.SelectedItem = HomeItem; break;
             }
@@ -437,6 +439,26 @@ public sealed partial class MainWindow : Window
                     await Task.Delay(3400);
                     L($"stats_no_flicker rebuilds={spHdr.RowsRebuildCount - rb0} rows={_store.FishRows.Count}");
                 }
+            }
+            NavView.SelectedItem = ScreenshotsItem;
+            await Task.Delay(500);
+            L($"page=screenshots current={ContentFrame.CurrentSourcePageType?.Name}");
+            if (ContentFrame.Content is ScreenshotsPage shotPage)
+            {
+                L($"shots_default {shotPage.DescribeState()}");
+                shotPage.TestSetSort(0, false); await Task.Delay(350);
+                L($"shots_date_asc {shotPage.DescribeState()}");
+                shotPage.TestSetSort(1, true); await Task.Delay(350);
+                L($"shots_name_desc {shotPage.DescribeState()}");
+                shotPage.TestSetSort(0, true); await Task.Delay(350);
+                await shotPage.TestClickFirstAsync(); await Task.Delay(250);
+                L($"shots_zoom_open {shotPage.DescribeState()}");
+                shotPage.TestWheel(120); await Task.Delay(100);
+                L($"shots_zoom_in {shotPage.DescribeState()}");
+                shotPage.TestWheel(-120); await Task.Delay(100);
+                L($"shots_zoom_out {shotPage.DescribeState()}");
+                shotPage.TestEscape();
+                L($"shots_zoom_closed {shotPage.DescribeState()}");
             }
             NavView.SelectedItem = SettingsItem;
             await Task.Delay(350);
