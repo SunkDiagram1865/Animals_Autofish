@@ -59,7 +59,7 @@ public enum ToastKind
 public static class AppDefaults
 {
     public const string AppTitle = "猛兽派对自动钓鱼";
-    public const string AppVersion = "v1.2";
+    public const string AppVersion = "v1.2.1";
 
     public static readonly string[] QualityNames = { "标准", "非凡", "稀有", "史诗", "传奇" };
     public static readonly int[] QualityFixedPct = { 51, 23, 16, 6, 4 };
