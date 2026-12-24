@@ -92,7 +92,7 @@
                     Content="识别框" />
             </Grid>
 
-            <!-- 主区：严格两栏。左栏 1 实时概率 2 游戏窗口 3 最近钓到；右栏 1 运行概览 2 品质统计 -->
+            <!-- 主区：严格两栏。左栏 1 游戏窗口 2 最近钓到 3 实时概率；右栏 1 运行概览 2 品质统计 -->
             <Grid ColumnSpacing="18">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -101,27 +101,6 @@
 
                 <!-- 左栏 -->
                 <StackPanel Grid.Column="0" Spacing="12">
-                    <Border
-                        Padding="20,16"
-                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                        BorderThickness="1"
-                        CornerRadius="8">
-                        <StackPanel Spacing="10">
-                            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="实时概率" />
-                            <TextBlock
-                                x:Name="ProbText"
-                                FontSize="13"
-                                Text="标准 0.0%　非凡 0.0%　稀有 0.0%　史诗 0.0%　传奇 0.0%"
-                                TextWrapping="Wrap" />
-                            <TextBlock
-                                FontSize="12"
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                Text="按本次运行的品质分布实时计算"
-                                TextWrapping="Wrap" />
-                        </StackPanel>
-                    </Border>
-
                     <Border
                         Padding="16,12"
                         Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
@@ -147,6 +126,27 @@
                         <StackPanel Spacing="8">
                             <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="最近钓到" />
                             <TextBlock x:Name="LastCatchText" Text="还没有钓到鱼" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border
+                        Padding="20,16"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8">
+                        <StackPanel Spacing="10">
+                            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="实时概率" />
+                            <TextBlock
+                                x:Name="ProbText"
+                                FontSize="13"
+                                Text="标准 0.0%　非凡 0.0%　稀有 0.0%　史诗 0.0%　传奇 0.0%"
+                                TextWrapping="Wrap" />
+                            <TextBlock
+                                FontSize="12"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Text="按本次运行的品质分布实时计算"
+                                TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
 
