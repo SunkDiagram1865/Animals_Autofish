@@ -232,12 +232,15 @@ public sealed partial class AboutPage : Page
 
     private static async Task<ImageSource?> LoadImageSourceAsync(string url, CancellationToken ct = default)
     {
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeoutCts.CancelAfter(TimeSpan.FromSeconds(8));
+        var token = timeoutCts.Token;
         try
         {
-            using var resp = await Http.GetAsync(url, ct);
+            using var resp = await Http.GetAsync(url, token);
             if (!resp.IsSuccessStatusCode) return null;
-            var bytes = await resp.Content.ReadAsByteArrayAsync(ct);
-            if (ct.IsCancellationRequested) return null;
+            var bytes = await resp.Content.ReadAsByteArrayAsync(token);
+            if (token.IsCancellationRequested) return null;
             if (bytes.Length == 0) return null;
             var mediaType = resp.Content.Headers.ContentType?.MediaType ?? "";
             bool svg = mediaType.Contains("svg", StringComparison.OrdinalIgnoreCase)
@@ -268,13 +271,15 @@ public sealed partial class AboutPage : Page
         }
     }
 
-    private async void LoadImageIntoAsync(Image image, string url, CancellationToken ct)
+    private async void LoadMarkdownImageAsync(Image image, HyperlinkButton fallback, string url, string alt, CancellationToken ct)
     {
         var source = await LoadImageSourceAsync(url, ct);
         if (ct.IsCancellationRequested || !_pageLoaded) return;
         if (source == null)
         {
             image.Visibility = Visibility.Collapsed;
+            fallback.Content = $"{(string.IsNullOrEmpty(alt) ? "图片" : alt)}（图片加载失败，点击打开链接）";
+            fallback.Visibility = Visibility.Visible;
             return;
         }
         image.Source = source;
@@ -375,7 +380,7 @@ public sealed partial class AboutPage : Page
                 continue;
             }
 
-            if (TryParseImageLine(line, out var imgUrl, out var imgLink, out _))
+            if (TryParseImageLine(line, out var imgUrl, out var imgLink, out var imgAlt))
             {
                 var image = new Image
                 {
@@ -384,14 +389,24 @@ public sealed partial class AboutPage : Page
                     Stretch = Stretch.Uniform,
                     HorizontalAlignment = HorizontalAlignment.Left,
                 };
+                string openUrl = imgLink.Length > 0 ? imgLink : imgUrl;
                 if (imgLink.Length > 0)
                 {
                     var url = imgLink;
                     image.Tapped += (_, _) => OpenUrl(url);
                 }
-                ReadmePanel.Children.Add(image);
+                var fallback = new HyperlinkButton
+                {
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    Visibility = Visibility.Collapsed,
+                };
+                fallback.Click += (_, _) => OpenUrl(openUrl);
+                var box = new StackPanel { Spacing = 4 };
+                box.Children.Add(image);
+                box.Children.Add(fallback);
+                ReadmePanel.Children.Add(box);
                 if (ct.IsCancellationRequested || !_pageLoaded) return;
-                LoadImageIntoAsync(image, imgUrl, ct);
+                LoadMarkdownImageAsync(image, fallback, imgUrl, imgAlt, ct);
                 i++;
                 continue;
             }

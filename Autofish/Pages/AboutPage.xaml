@@ -26,6 +26,7 @@
         </StackPanel>
 
         <ScrollViewer
+            x:Name="AboutScroll"
             Grid.Row="1"
             HorizontalScrollBarVisibility="Disabled"
             HorizontalScrollMode="Disabled"
@@ -140,28 +141,6 @@
                     </Grid>
                 </Border>
 
-                <!-- GitHub 自我介绍 README -->
-                <Border
-                    Padding="20,16"
-                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1"
-                    CornerRadius="8">
-                    <StackPanel Spacing="10">
-                        <TextBlock
-                            FontSize="14"
-                            FontWeight="SemiBold"
-                            Text="GitHub 自我介绍" />
-                        <TextBlock
-                            x:Name="ReadmeStatusText"
-                            FontSize="12"
-                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            Text="正在加载 GitHub 自我介绍…"
-                            TextWrapping="Wrap" />
-                        <StackPanel x:Name="ReadmePanel" Spacing="8" />
-                    </StackPanel>
-                </Border>
-
                 <!-- 检查更新 -->
                 <Border
                     Padding="20,16"
@@ -264,6 +243,28 @@
                             Click="OpenRepo_Click"
                             Content="打开 GitHub" />
                     </Grid>
+                </Border>
+
+                <!-- GitHub 自我介绍 README -->
+                <Border
+                    Padding="20,16"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8">
+                    <StackPanel Spacing="10">
+                        <TextBlock
+                            FontSize="14"
+                            FontWeight="SemiBold"
+                            Text="GitHub 自我介绍" />
+                        <TextBlock
+                            x:Name="ReadmeStatusText"
+                            FontSize="12"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Text="正在加载 GitHub 自我介绍…"
+                            TextWrapping="Wrap" />
+                        <StackPanel x:Name="ReadmePanel" Spacing="8" />
+                    </StackPanel>
                 </Border>
             </StackPanel>
         </ScrollViewer>
