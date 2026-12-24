@@ -109,5 +109,49 @@
             VerticalAlignment="Bottom"
             IsClosable="False"
             IsOpen="False" />
+
+        <!-- 全窗口放大预览层：覆盖标题栏与侧边栏，整张图在整个窗口内适配、缩放与拖动 -->
+        <Grid
+            x:Name="ZoomOverlay"
+            Grid.RowSpan="2"
+            Background="#CC101010"
+            IsTabStop="True"
+            KeyDown="ZoomOverlay_KeyDown"
+            Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Button
+                Grid.Row="0"
+                Margin="24,44,24,0"
+                HorizontalAlignment="Right"
+                Click="ZoomClose_Click"
+                Content="关闭 ✕" />
+            <Canvas
+                x:Name="ZoomStage"
+                Grid.Row="1"
+                Background="Transparent"
+                PointerCanceled="ZoomStage_PointerReleased"
+                PointerMoved="ZoomStage_PointerMoved"
+                PointerPressed="ZoomStage_PointerPressed"
+                PointerReleased="ZoomStage_PointerReleased"
+                SizeChanged="ZoomStage_SizeChanged">
+                <Image
+                    x:Name="ZoomImage"
+                    HorizontalAlignment="Left"
+                    Stretch="None"
+                    VerticalAlignment="Top" />
+            </Canvas>
+            <TextBlock
+                x:Name="ZoomCaption"
+                Grid.Row="2"
+                Margin="16,0,16,20"
+                HorizontalAlignment="Center"
+                FontSize="12"
+                Foreground="#E5E7EB"
+                Text="" />
+        </Grid>
     </Grid>
 </Window>

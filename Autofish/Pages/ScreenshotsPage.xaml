@@ -109,49 +109,6 @@
                         Text="暂无截图：开启「钓到传奇品质截图」并钓到传奇品质后自动生成"
                         TextAlignment="Center"
                         Visibility="Collapsed" />
-
-                    <!-- 放大预览层：仅覆盖卡片内容区，不影响侧边栏与窗口标题栏 -->
-                    <Grid
-                        x:Name="ZoomOverlay"
-                        Background="#CC101010"
-                        IsTabStop="True"
-                        KeyDown="ZoomOverlay_KeyDown"
-                        Visibility="Collapsed">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-                        <Button
-                            Grid.Row="0"
-                            Margin="16,12"
-                            HorizontalAlignment="Right"
-                            Click="ZoomClose_Click"
-                            Content="关闭 ✕" />
-                        <Canvas
-                            x:Name="ZoomStage"
-                            Grid.Row="1"
-                            Background="Transparent"
-                            PointerCanceled="ZoomStage_PointerReleased"
-                            PointerMoved="ZoomStage_PointerMoved"
-                            PointerPressed="ZoomStage_PointerPressed"
-                            PointerReleased="ZoomStage_PointerReleased"
-                            SizeChanged="ZoomStage_SizeChanged">
-                            <Image
-                                x:Name="ZoomImage"
-                                HorizontalAlignment="Left"
-                                Stretch="None"
-                                VerticalAlignment="Top" />
-                        </Canvas>
-                        <TextBlock
-                            x:Name="ZoomCaption"
-                            Grid.Row="2"
-                            Margin="16,0,16,12"
-                            HorizontalAlignment="Center"
-                            FontSize="12"
-                            Foreground="#E5E7EB"
-                            Text="" />
-                    </Grid>
                 </Grid>
             </Grid>
         </Border>
