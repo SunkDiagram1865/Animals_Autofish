@@ -465,6 +465,8 @@ public sealed partial class MainWindow : Window
                 L($"shots_zoom_min {shotPage.DescribeState()}");
                 shotPage.TestEscape();
                 L($"shots_zoom_closed {shotPage.DescribeState()}");
+                shotPage.TestEnsureScreenshotDir();
+                L($"shots_dir_exists={Directory.Exists(ScreenshotsPage.ScreenshotDir)}");
             }
             NavView.SelectedItem = SettingsItem;
             await Task.Delay(350);

@@ -342,16 +342,15 @@ public sealed partial class ScreenshotsPage : Page
         ShotGrid.Focus(FocusState.Programmatic);
     }
 
+    /// <summary>确保截图目录存在：不存在时创建，已存在则幂等跳过。</summary>
+    private static void EnsureScreenshotDir() => Directory.CreateDirectory(ScreenshotDir);
+
     private void OpenFolder_Click(object sender, RoutedEventArgs e)
     {
         string dir = ScreenshotDir;
-        if (!Directory.Exists(dir))
-        {
-            _store.ShowToast("截图文件夹尚不存在（开启「钓到传奇品质截图」并钓到传奇后自动生成）", ToastKind.Info, 3200);
-            return;
-        }
         try
         {
+            EnsureScreenshotDir();
             Process.Start(new ProcessStartInfo { FileName = dir, UseShellExecute = true });
         }
         catch (Exception ex)
@@ -378,6 +377,7 @@ public sealed partial class ScreenshotsPage : Page
         MovePan(dx, dy);
     }
     public void TestEscape() => CloseZoom();
+    public void TestEnsureScreenshotDir() => EnsureScreenshotDir();
 
     /// <summary>仅用于自检：返回当前列表数量、排序方式、方向与放大状态。</summary>
     public string DescribeState()
