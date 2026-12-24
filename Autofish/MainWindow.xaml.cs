@@ -457,6 +457,12 @@ public sealed partial class MainWindow : Window
                 L($"shots_zoom_in {shotPage.DescribeState()}");
                 shotPage.TestWheel(-120); await Task.Delay(100);
                 L($"shots_zoom_out {shotPage.DescribeState()}");
+                shotPage.TestDrag(45, -30); await Task.Delay(100);
+                L($"shots_zoom_drag {shotPage.DescribeState()}");
+                for (var i = 0; i < 30; i++) shotPage.TestWheel(120);
+                L($"shots_zoom_max {shotPage.DescribeState()}");
+                for (var i = 0; i < 60; i++) shotPage.TestWheel(-120);
+                L($"shots_zoom_min {shotPage.DescribeState()}");
                 shotPage.TestEscape();
                 L($"shots_zoom_closed {shotPage.DescribeState()}");
             }

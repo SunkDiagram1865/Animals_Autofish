@@ -9,7 +9,9 @@ using Autofish.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.Foundation;
 using Windows.Storage;
 
 namespace Autofish.Pages;
@@ -30,7 +32,11 @@ public sealed partial class ScreenshotsPage : Page
     private bool _refreshing;
     private bool _descending = true;
     private List<ShotItem> _items = new();
+    private const double ZoomMin = 0.5;
+    private const double ZoomMax = 10.0;
     private double _zoomBaseW, _zoomBaseH, _zoomScale = 1.0;
+    private bool _dragging;
+    private Point _dragStart, _panStart;
     private string _zoomFileName = "";
     private string _dirSignature = "";
     private DispatcherTimer? _watchTimer;
@@ -208,19 +214,37 @@ public sealed partial class ScreenshotsPage : Page
         }
         _zoomBaseW = Math.Max(1, full.PixelWidth);
         _zoomBaseH = Math.Max(1, full.PixelHeight);
-        _zoomScale = 1.0;
         _zoomFileName = item.FileName;
+        _dragging = false;
         ZoomImage.Source = full;
-        ApplyZoom();
         ZoomOverlay.Visibility = Visibility.Visible;
+        ZoomOverlay.UpdateLayout();
+
+        // 初始按窗口适配整张图并居中，保证「整个图片」完整可见、不裁切
+        double vw = Math.Max(1, ZoomStage.ActualWidth);
+        double vh = Math.Max(1, ZoomStage.ActualHeight);
+        double fit = Math.Min(vw / _zoomBaseW, vh / _zoomBaseH);
+        _zoomScale = Math.Clamp(fit, ZoomMin, ZoomMax);
+        CenterImage();
         ZoomOverlay.Focus(FocusState.Keyboard);
     }
 
-    private void ApplyZoom()
+    private void CenterImage()
     {
-        ZoomImage.Width = Math.Max(1, _zoomBaseW * _zoomScale);
-        ZoomImage.Height = Math.Max(1, _zoomBaseH * _zoomScale);
-        ZoomCaption.Text = $"{_zoomFileName} · {Math.Round(_zoomScale * 100)}% · 滚轮缩放 / Esc 关闭";
+        double vw = Math.Max(1, ZoomStage.ActualWidth);
+        double vh = Math.Max(1, ZoomStage.ActualHeight);
+        double w = _zoomBaseW * _zoomScale;
+        double h = _zoomBaseH * _zoomScale;
+        ZoomImage.Width = w;
+        ZoomImage.Height = h;
+        Canvas.SetLeft(ZoomImage, (vw - w) / 2);
+        Canvas.SetTop(ZoomImage, (vh - h) / 2);
+        UpdateZoomCaption();
+    }
+
+    private void UpdateZoomCaption()
+    {
+        ZoomCaption.Text = $"{_zoomFileName} · {Math.Round(_zoomScale * 100)}% · 滚轮缩放 / 左键拖动 / Esc 关闭";
     }
 
     private void ZoomOverlay_PointerWheelChanged(object sender, PointerRoutedEventArgs e)
@@ -228,16 +252,74 @@ public sealed partial class ScreenshotsPage : Page
         if (ZoomOverlay.Visibility != Visibility.Visible) return;
         int delta = e.GetCurrentPoint(ZoomOverlay).Properties.MouseWheelDelta;
         if (delta == 0) return;
-        ApplyWheelDelta(delta);
+        ApplyWheelDelta(delta, e.GetCurrentPoint(ZoomStage).Position);
         e.Handled = true;
     }
 
-    private void ApplyWheelDelta(int delta)
+    /// <summary>以锚点（默认画布中心）缩放整张图片，保持锚点下的图像位置不变。</summary>
+    private void ApplyWheelDelta(int delta, Point? anchor = null)
     {
         if (ZoomOverlay.Visibility != Visibility.Visible || delta == 0) return;
+        double vw = Math.Max(1, ZoomStage.ActualWidth);
+        double vh = Math.Max(1, ZoomStage.ActualHeight);
+        Point p = anchor ?? new Point(vw / 2, vh / 2);
+        double old = _zoomScale;
         double factor = delta > 0 ? 1.15 : 1.0 / 1.15;
-        _zoomScale = Math.Clamp(_zoomScale * factor, 0.1, 12.0);
-        ApplyZoom();
+        double next = Math.Clamp(old * factor, ZoomMin, ZoomMax);
+        if (Math.Abs(next - old) < 1e-9) return;
+
+        double left = Canvas.GetLeft(ZoomImage);
+        double top = Canvas.GetTop(ZoomImage);
+        double rx = (p.X - left) / old;
+        double ry = (p.Y - top) / old;
+        _zoomScale = next;
+        double w = _zoomBaseW * next;
+        double h = _zoomBaseH * next;
+        ZoomImage.Width = w;
+        ZoomImage.Height = h;
+        Canvas.SetLeft(ZoomImage, p.X - rx * next);
+        Canvas.SetTop(ZoomImage, p.Y - ry * next);
+        UpdateZoomCaption();
+    }
+
+    private void ZoomStage_PointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        if (ZoomOverlay.Visibility != Visibility.Visible) return;
+        var pt = e.GetCurrentPoint(ZoomStage);
+        if (!pt.Properties.IsLeftButtonPressed) return;
+        _dragging = true;
+        _dragStart = pt.Position;
+        _panStart = new Point(Canvas.GetLeft(ZoomImage), Canvas.GetTop(ZoomImage));
+        try { ZoomStage.CapturePointer(e.Pointer); } catch { }
+        e.Handled = true;
+    }
+
+    private void ZoomStage_PointerMoved(object sender, PointerRoutedEventArgs e)
+    {
+        if (!_dragging) return;
+        var p = e.GetCurrentPoint(ZoomStage).Position;
+        MovePan(p.X - _dragStart.X, p.Y - _dragStart.Y);
+        e.Handled = true;
+    }
+
+    private void ZoomStage_PointerReleased(object sender, PointerRoutedEventArgs e)
+    {
+        if (!_dragging) return;
+        _dragging = false;
+        try { ZoomStage.ReleasePointerCapture(e.Pointer); } catch { }
+        e.Handled = true;
+    }
+
+    private void MovePan(double dx, double dy)
+    {
+        Canvas.SetLeft(ZoomImage, _panStart.X + dx);
+        Canvas.SetTop(ZoomImage, _panStart.Y + dy);
+    }
+
+    private void ZoomStage_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (e.NewSize.Width > 0 && e.NewSize.Height > 0)
+            ZoomStage.Clip = new RectangleGeometry { Rect = new Rect(0, 0, e.NewSize.Width, e.NewSize.Height) };
     }
 
     private void ZoomOverlay_KeyDown(object sender, KeyRoutedEventArgs e)
@@ -253,6 +335,7 @@ public sealed partial class ScreenshotsPage : Page
 
     private void CloseZoom()
     {
+        _dragging = false;
         ZoomOverlay.Visibility = Visibility.Collapsed;
         ZoomImage.Source = null;
         ZoomCaption.Text = "";
@@ -287,6 +370,13 @@ public sealed partial class ScreenshotsPage : Page
     }
     public Task TestClickFirstAsync() => _items.Count > 0 ? ShowZoomAsync(_items[0]) : Task.CompletedTask;
     public void TestWheel(int delta) => ApplyWheelDelta(delta);
+    public void TestDrag(double dx, double dy)
+    {
+        if (ZoomOverlay.Visibility != Visibility.Visible) return;
+        _dragStart = new Point(0, 0);
+        _panStart = new Point(Canvas.GetLeft(ZoomImage), Canvas.GetTop(ZoomImage));
+        MovePan(dx, dy);
+    }
     public void TestEscape() => CloseZoom();
 
     /// <summary>仅用于自检：返回当前列表数量、排序方式、方向与放大状态。</summary>
@@ -296,6 +386,7 @@ public sealed partial class ScreenshotsPage : Page
         double itemW = (ShotGrid.ItemsPanelRoot as ItemsWrapGrid)?.ItemWidth ?? 0;
         return $"count={_items.Count} by={(SortByCombo.SelectedIndex == 0 ? "date" : "name")} " +
                $"order={(_descending ? "desc" : "asc")} first={first} itemW={itemW:0} " +
-               $"zoom={(ZoomOverlay.Visibility == Visibility.Visible ? "open" : "closed")} scale={_zoomScale:0.00}";
+               $"zoom={(ZoomOverlay.Visibility == Visibility.Visible ? "open" : "closed")} scale={_zoomScale:0.00} " +
+               $"img={ZoomImage.Width:0}x{ZoomImage.Height:0} pan={Canvas.GetLeft(ZoomImage):0},{Canvas.GetTop(ZoomImage):0}";
     }
 }
