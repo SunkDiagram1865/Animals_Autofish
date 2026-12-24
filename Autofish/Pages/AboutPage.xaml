@@ -191,79 +191,77 @@
                     </Grid>
                 </Border>
 
-                <!-- GitHub 个人主页 -->
+                <!-- GitHub 个人主页 + 自我介绍（同一板块） -->
                 <Border
                     Padding="20,16"
                     Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                     BorderThickness="1"
                     CornerRadius="8">
-                    <Grid ColumnSpacing="14">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <Grid
-                            Grid.Column="0"
-                            Width="64"
-                            Height="64"
-                            VerticalAlignment="Center">
-                            <Ellipse Fill="{ThemeResource SubtleFillColorSecondaryBrush}" />
-                            <Ellipse>
-                                <Ellipse.Fill>
-                                    <ImageBrush x:Name="AvatarBrush" Stretch="UniformToFill" />
-                                </Ellipse.Fill>
-                            </Ellipse>
-                        </Grid>
-                        <StackPanel
-                            Grid.Column="1"
-                            VerticalAlignment="Center"
-                            Spacing="2">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
+                    <StackPanel Spacing="14">
+                        <Grid ColumnSpacing="14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Grid
+                                Grid.Column="0"
+                                Width="64"
+                                Height="64"
+                                VerticalAlignment="Center">
+                                <Ellipse Fill="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                                <Ellipse>
+                                    <Ellipse.Fill>
+                                        <ImageBrush x:Name="AvatarBrush" Stretch="UniformToFill" />
+                                    </Ellipse.Fill>
+                                </Ellipse>
+                            </Grid>
+                            <StackPanel
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                Spacing="2">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBlock
+                                        FontSize="16"
+                                        FontWeight="SemiBold"
+                                        Text="cy sunk" />
+                                    <TextBlock
+                                        VerticalAlignment="Bottom"
+                                        FontSize="12"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Text="@SunkDiagram1865" />
+                                </StackPanel>
                                 <TextBlock
-                                    FontSize="16"
-                                    FontWeight="SemiBold"
-                                    Text="cy sunk" />
-                                <TextBlock
-                                    VerticalAlignment="Bottom"
                                     FontSize="12"
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                    Text="@SunkDiagram1865" />
+                                    Text="初始之音，响彻未来！"
+                                    TextWrapping="Wrap" />
                             </StackPanel>
+                            <Button
+                                Grid.Column="2"
+                                VerticalAlignment="Center"
+                                Click="OpenGithubProfile_Click"
+                                Content="打开 GitHub 主页" />
+                        </Grid>
+
+                        <Border
+                            Height="1"
+                            Background="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                        <StackPanel Spacing="10">
                             <TextBlock
+                                FontSize="14"
+                                FontWeight="SemiBold"
+                                Text="GitHub 自我介绍" />
+                            <TextBlock
+                                x:Name="ReadmeStatusText"
                                 FontSize="12"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                Text="初始之音，响彻未来！"
+                                Text="正在加载 GitHub 自我介绍…"
                                 TextWrapping="Wrap" />
+                            <StackPanel x:Name="ReadmePanel" Spacing="8" />
                         </StackPanel>
-                        <Button
-                            Grid.Column="2"
-                            VerticalAlignment="Center"
-                            Click="OpenGithubProfile_Click"
-                            Content="打开 GitHub 主页" />
-                    </Grid>
-                </Border>
-
-                <!-- GitHub 自我介绍 README -->
-                <Border
-                    Padding="20,16"
-                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1"
-                    CornerRadius="8">
-                    <StackPanel Spacing="10">
-                        <TextBlock
-                            FontSize="14"
-                            FontWeight="SemiBold"
-                            Text="GitHub 自我介绍" />
-                        <TextBlock
-                            x:Name="ReadmeStatusText"
-                            FontSize="12"
-                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            Text="正在加载 GitHub 自我介绍…"
-                            TextWrapping="Wrap" />
-                        <StackPanel x:Name="ReadmePanel" Spacing="8" />
                     </StackPanel>
                 </Border>
             </StackPanel>
