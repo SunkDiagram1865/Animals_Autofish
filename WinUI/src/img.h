@@ -17,6 +17,7 @@ struct Image {
 void gdiplus_init();
 
 Image load_image_bgr(const std::wstring& path);
+bool save_image_png(const Image& img, const std::wstring& path);
 Image grab_screen_rect(int x, int y, int w, int h);
 Image make_sub(const Image& src, int x, int y, int w, int h); // crop (no clamp; caller ensures bounds)
 

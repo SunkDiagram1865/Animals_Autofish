@@ -41,6 +41,32 @@ Image load_image_bgr(const std::wstring& path) {
     return out;
 }
 
+bool save_image_png(const Image& img, const std::wstring& path) {
+    if (img.empty() || path.empty()) return false;
+    gdiplus_init();
+    Gdiplus::Bitmap bmp(img.w, img.h, PixelFormat32bppARGB);
+    if (bmp.GetLastStatus() != Gdiplus::Ok) return false;
+    Gdiplus::Rect rect(0, 0, img.w, img.h);
+    Gdiplus::BitmapData data{};
+    if (bmp.LockBits(&rect, Gdiplus::ImageLockModeWrite, PixelFormat32bppARGB, &data) != Gdiplus::Ok)
+        return false;
+    for (int y = 0; y < img.h; y++) {
+        uint8_t* dst = (uint8_t*)data.Scan0 + (size_t)y * data.Stride;
+        const uint8_t* src = img.row(y);
+        for (int x = 0; x < img.w; x++) {
+            dst[x * 4 + 0] = src[x * 3 + 0];
+            dst[x * 4 + 1] = src[x * 3 + 1];
+            dst[x * 4 + 2] = src[x * 3 + 2];
+            dst[x * 4 + 3] = 255;
+        }
+    }
+    bmp.UnlockBits(&data);
+    static const GUID png_clsid = {
+        0x557cf406, 0x1a04, 0x11d3, { 0x9a, 0x73, 0x00, 0x00, 0xf8, 0x1e, 0xf3, 0x2e }
+    };
+    return bmp.Save(path.c_str(), &png_clsid, nullptr) == Gdiplus::Ok;
+}
+
 Image grab_screen_rect(int x, int y, int w, int h) {
     Image out;
     if (w <= 0 || h <= 0) return out;
