@@ -80,17 +80,17 @@ static void show_pause_toast(const std::string& reason) {
     if (reason == "bucket_full") {
         title = L"鱼桶满了";
         body = u8_to_w(fmt_str("鱼桶装满了，脚本已经停下。\n卖掉鱼、回到河边按 %s 重新开始。", hk.c_str()));
-        icon = L"\uE8B3";
+        icon = L"\uE7B8";
         shown = "鱼桶满了";
     } else if (reason == "no_bait") {
         title = L"鱼饵不足";
         body = u8_to_w(fmt_str("鱼饵用完了，脚本已经停下。\n买好鱼饵、回到河边按 %s 重新开始。", hk.c_str()));
-        icon = L"\uE8B3";
+        icon = L"\uE7BF";
         shown = "鱼饵不足";
     } else {
         title = L"脚本已暂停";
         body = u8_to_w(fmt_str("%s\n按 %s 重新开始。", reason.c_str(), hk.c_str()));
-        icon = L"\uE7BA";
+        icon = L"\uE769";
     }
     toast_overlay::show(title, body, icon);
     if (g_log) g_log->info(fmt_str("已在屏幕上方提醒「%s」，按任意键关闭", shown.c_str()));
@@ -109,7 +109,7 @@ static void on_pause_event(const std::string& reason) {
 // 旧版 ui_app.py::request_start / main.cpp::request_start 的站位提醒：
 // 开始时显示 3.2 秒后自动消失的卡片（无按键关闭提示），文案「请正对背部」。
 static void show_start_toast() {
-    toast_overlay::show(L"站位提醒", L"请正对背部", L"\uE7C7", 3200, false);
+    toast_overlay::show(L"站位提醒", L"请正对背部", L"\uE81D", 3200, false);
     if (g_log) g_log->info("已在屏幕上方提醒「站位提醒」（请正对背部，3.2 秒自动消失）");
 }
 
@@ -124,9 +124,9 @@ static void show_focus_toast(bool on) {
         toast_overlay::show(
             L"专注模式",
             u8_to_w(fmt_str("已开启，每 %d 秒自动聚焦到游戏窗口\n按 %s 关闭", focus_interval_now(), hk.c_str())),
-            L"\uE7C7", 3200, false);
+            L"\uF19D", 3200, false);
     } else {
-        toast_overlay::show(L"专注模式", L"已关闭", L"\uE7C7", 3200, false);
+        toast_overlay::show(L"专注模式", L"已关闭", L"\uF19D", 3200, false);
     }
 }
 
@@ -134,7 +134,7 @@ static void show_focus_toast(bool on) {
 static void set_focus_mode(bool on, bool quiet = false) {
     if (on && (!g_bot || !g_bot->is_alive())) {
         if (!quiet) {
-            toast_overlay::show(L"专注模式", L"请先启动脚本", L"\uE7C7", 3200, false);
+            toast_overlay::show(L"专注模式", L"请先启动脚本", L"\uF19D", 3200, false);
             if (g_log) g_log->info("专注模式：脚本未运行，忽略开启请求");
         }
         return;
@@ -170,13 +170,13 @@ static void show_stop_toast() {
     std::string hk;
     { std::lock_guard<std::mutex> g(g_cfg_mu); hk = key_display(g_cfg.hotkey_start); }
     std::wstring body = u8_to_w(fmt_str("脚本已经停下。\n按 %s 可以重新开始。", hk.c_str()));
-    toast_overlay::show(L"脚本已停止", body, L"\uE7BA", 0, true);
+    toast_overlay::show(L"脚本已停止", body, L"\uE71A", 0, true);
     if (g_log) g_log->info("已在屏幕上方提醒「脚本已停止」，按任意键关闭");
 }
 
 // 旧版 handle_event("error") 的「脚本提示」常驻卡片：脚本异常/失败时显示错误正文。
 static void show_error_toast(const std::string& payload) {
-    toast_overlay::show(L"脚本提示", u8_to_w(payload), L"\uE7BA", 0, true);
+    toast_overlay::show(L"脚本提示", u8_to_w(payload), L"\uE783", 0, true);
 }
 
 // ============================ 窗口 ============================
@@ -903,6 +903,9 @@ static void handle_client(SOCKET c) {
             if (scenario == "start") show_start_toast();
             else if (scenario == "stop") show_stop_toast();
             else if (scenario == "error") show_error_toast("测试错误：脚本异常终止（自检）");
+            else if (scenario == "focus") show_focus_toast(true);
+            else if (scenario == "focus_off") show_focus_toast(false);
+            else if (scenario == "focus_need_start") set_focus_mode(true, false);
             else on_pause_event(reason);
             Json j = Json::obj();
             j.set("ok", Json::boolean(true));
