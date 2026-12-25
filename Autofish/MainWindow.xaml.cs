@@ -16,9 +16,11 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.ApplicationModel.DataTransfer;
 using Windows.Foundation;
 using Windows.Graphics;
 using Windows.Storage;
+using Windows.Storage.Streams;
 using WinRT.Interop;
 
 namespace Autofish;
@@ -54,6 +56,7 @@ public sealed partial class MainWindow : Window
     private bool _dragging;
     private Point _dragStart, _panStart;
     private string _zoomFileName = "";
+    private string _zoomPath = "";
     private string _zoomFileSize = "";
     private int _zoomOpenSeq;
 
@@ -335,6 +338,7 @@ public sealed partial class MainWindow : Window
         _zoomBaseW = Math.Max(1, full.PixelWidth);
         _zoomBaseH = Math.Max(1, full.PixelHeight);
         _zoomFileName = fileName;
+        _zoomPath = path;
         try { _zoomFileSize = FormatFileSize(new FileInfo(path).Length); }
         catch { _zoomFileSize = ""; }
         _dragging = false;
@@ -629,6 +633,54 @@ public sealed partial class MainWindow : Window
     }
 
     private void ZoomClose_Click(object sender, RoutedEventArgs e) => CloseZoom();
+
+    private async void ZoomCopyMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrEmpty(_zoomPath)) return;
+        string path = _zoomPath;
+        try
+        {
+            var file = await StorageFile.GetFileFromPathAsync(path);
+            var package = new DataPackage { RequestedOperation = DataPackageOperation.Copy };
+            package.SetBitmap(RandomAccessStreamReference.CreateFromFile(file));
+            Clipboard.SetContent(package);
+            try { Clipboard.Flush(); } catch { }
+            _store.ShowToast("已复制图片到剪贴板", ToastKind.Success, 1800);
+        }
+        catch (Exception ex)
+        {
+            _store.ShowToast("复制图片失败：" + ex.Message, ToastKind.Error, 3000);
+        }
+    }
+
+    private async void ZoomDeleteMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrEmpty(_zoomPath)) return;
+        string path = _zoomPath;
+        string name = _zoomFileName;
+        var dialog = new ContentDialog
+        {
+            XamlRoot = RootGrid.XamlRoot,
+            Title = "删除截图",
+            Content = $"确定要删除这张截图吗？\n\n{name}\n\n删除后无法恢复。",
+            PrimaryButtonText = "删除",
+            CloseButtonText = "取消",
+            DefaultButton = ContentDialogButton.Close,
+        };
+        var result = await dialog.ShowAsync();
+        if (result != ContentDialogResult.Primary) return;
+        try
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+        catch (Exception ex)
+        {
+            _store.ShowToast("删除截图失败：" + ex.Message, ToastKind.Error, 3200);
+            return;
+        }
+        CloseZoom();
+        _store.ShowToast($"已删除截图：{name}", ToastKind.Success, 2000);
+    }
 
     public void CloseZoom()
     {
@@ -947,6 +999,10 @@ public sealed partial class MainWindow : Window
                 L($"shots_zoom_closed {shotPage.DescribeState()}");
                 shotPage.TestEnsureScreenshotDir();
                 L($"shots_dir_exists={Directory.Exists(ScreenshotsPage.ScreenshotDir)}");
+                L($"shots_copy {await shotPage.TestCopyFirstToClipboardAsync()}");
+                L($"shots_delete {await shotPage.TestDeleteConfirmAsync()}");
+                await Task.Delay(300);
+                L($"shots_after_delete {shotPage.DescribeState()}");
             }
             NavView.SelectedItem = SettingsItem;
             await Task.Delay(350);

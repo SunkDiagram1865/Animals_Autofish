@@ -155,6 +155,20 @@
                 PointerPressed="ZoomStage_PointerPressed"
                 PointerReleased="ZoomStage_PointerReleased"
                 SizeChanged="ZoomStage_SizeChanged">
+                <Canvas.ContextFlyout>
+                    <MenuFlyout>
+                        <MenuFlyoutItem Click="ZoomCopyMenu_Click" Text="复制图片">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE8C8;" />
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem Click="ZoomDeleteMenu_Click" Text="删除图片">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE74D;" />
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                    </MenuFlyout>
+                </Canvas.ContextFlyout>
                 <Image
                     x:Name="ZoomImage"
                     HorizontalAlignment="Left"

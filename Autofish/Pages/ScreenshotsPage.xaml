@@ -8,6 +8,21 @@
     xmlns:local="using:Autofish.Pages"
     mc:Ignorable="d">
 
+    <Page.Resources>
+        <MenuFlyout x:Key="ShotContextMenu">
+            <MenuFlyoutItem Click="CopyShotMenu_Click" Text="复制图片">
+                <MenuFlyoutItem.Icon>
+                    <FontIcon Glyph="&#xE8C8;" />
+                </MenuFlyoutItem.Icon>
+            </MenuFlyoutItem>
+            <MenuFlyoutItem Click="DeleteShotMenu_Click" Text="删除图片">
+                <MenuFlyoutItem.Icon>
+                    <FontIcon Glyph="&#xE74D;" />
+                </MenuFlyoutItem.Icon>
+            </MenuFlyoutItem>
+        </MenuFlyout>
+    </Page.Resources>
+
     <Grid x:Name="Root" Padding="24,16,24,24" RowSpacing="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
@@ -77,7 +92,7 @@
                         </GridView.ItemContainerStyle>
                         <GridView.ItemTemplate>
                             <DataTemplate x:DataType="local:ShotItem">
-                                <StackPanel HorizontalAlignment="Stretch" Spacing="6" Padding="4">
+                                <StackPanel HorizontalAlignment="Stretch" Spacing="6" Padding="4" RightTapped="ShotItem_RightTapped">
                                     <Border
                                         Height="136"
                                         Background="{ThemeResource SubtleFillColorSecondaryBrush}"

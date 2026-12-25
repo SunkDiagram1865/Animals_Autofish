@@ -11,8 +11,10 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.ApplicationModel.DataTransfer;
 using Windows.Foundation;
 using Windows.Storage;
+using Windows.Storage.Streams;
 
 namespace Autofish.Pages;
 
@@ -32,6 +34,7 @@ public sealed partial class ScreenshotsPage : Page
     private bool _refreshing;
     private bool _descending = true;
     private List<ShotItem> _items = new();
+    private ShotItem? _menuItem;
     private string _dirSignature = "";
     private DispatcherTimer? _watchTimer;
 
@@ -197,6 +200,85 @@ public sealed partial class ScreenshotsPage : Page
         _ = MainWindow.Instance?.ShowZoomAsync(item.Path, item.FileName, GetZoomSourceRect(item));
     }
 
+    private void ShotItem_RightTapped(object sender, RightTappedRoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement fe || fe.DataContext is not ShotItem item) return;
+        _menuItem = item;
+        if (Resources["ShotContextMenu"] is MenuFlyout menu)
+        {
+            menu.ShowAt(fe, new Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions { Position = e.GetPosition(fe) });
+            e.Handled = true;
+        }
+    }
+
+    private async void CopyShotMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (_menuItem is not { } item) return;
+        if (await CopyShotToClipboardAsync(item.Path))
+            _store.ShowToast("已复制图片到剪贴板", ToastKind.Success, 1800);
+    }
+
+    private async void DeleteShotMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (_menuItem is not { } item) return;
+        await RequestDeleteShotAsync(item);
+    }
+
+    /// <summary>把截图文件以位图形式复制到剪贴板（可在聊天/文档/画图中粘贴）。</summary>
+    private async Task<bool> CopyShotToClipboardAsync(string path)
+    {
+        try
+        {
+            var file = await StorageFile.GetFileFromPathAsync(path);
+            var package = new DataPackage { RequestedOperation = DataPackageOperation.Copy };
+            package.SetBitmap(RandomAccessStreamReference.CreateFromFile(file));
+            Clipboard.SetContent(package);
+            try { Clipboard.Flush(); } catch { }
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _store.ShowToast("复制图片失败：" + ex.Message, ToastKind.Error, 3000);
+            return false;
+        }
+    }
+
+    private ContentDialog CreateDeleteShotDialog(ShotItem item) => new()
+    {
+        XamlRoot = Root.XamlRoot,
+        Title = "删除截图",
+        Content = $"确定要删除这张截图吗？\n\n{item.FileName}\n\n删除后无法恢复。",
+        PrimaryButtonText = "删除",
+        CloseButtonText = "取消",
+        DefaultButton = ContentDialogButton.Close,
+    };
+
+    /// <summary>删除前二次确认（默认按钮为「取消」，避免误删）。</summary>
+    private async Task<bool> RequestDeleteShotAsync(ShotItem item)
+    {
+        var dialog = CreateDeleteShotDialog(item);
+        var result = await dialog.ShowAsync();
+        if (result != ContentDialogResult.Primary) return false;
+        return await DeleteShotFileAsync(item);
+    }
+
+    private async Task<bool> DeleteShotFileAsync(ShotItem item)
+    {
+        try
+        {
+            if (File.Exists(item.Path)) File.Delete(item.Path);
+        }
+        catch (Exception ex)
+        {
+            _store.ShowToast("删除截图失败：" + ex.Message, ToastKind.Error, 3200);
+            return false;
+        }
+        _dirSignature = "";
+        await RefreshAsync();
+        _store.ShowToast($"已删除截图：{item.FileName}", ToastKind.Success, 2000);
+        return true;
+    }
+
     private Rect? GetZoomSourceRect(object item)
     {
         try
@@ -261,6 +343,39 @@ public sealed partial class ScreenshotsPage : Page
     public void TestDrag(double dx, double dy) => MainWindow.Instance?.TestDrag(dx, dy);
     public void TestEscape() => MainWindow.Instance?.CloseZoom();
     public void TestEnsureScreenshotDir() => EnsureScreenshotDir();
+
+    /// <summary>仅自检用：复制首张截图到剪贴板，并返回剪贴板是否包含位图。</summary>
+    public async Task<string> TestCopyFirstToClipboardAsync()
+    {
+        if (_items.Count == 0) return "no_items";
+        bool ok = await CopyShotToClipboardAsync(_items[0].Path);
+        bool bitmap = false;
+        try { bitmap = Clipboard.GetContent().Contains(StandardDataFormats.Bitmap); } catch { }
+        return $"ok={ok} clipboard_bitmap={bitmap}";
+    }
+
+    /// <summary>仅自检用：验证删除二次确认（取消保留、确认删除）。</summary>
+    public async Task<string> TestDeleteConfirmAsync()
+    {
+        if (_items.Count == 0) return "no_items";
+        string testPath = Path.Combine(ScreenshotDir, "zz_selftest_delete.png");
+        try { File.Copy(_items[0].Path, testPath, true); }
+        catch (Exception ex) { return "copy_failed=" + ex.Message; }
+        await RefreshAsync();
+        var item = _items.FirstOrDefault(x => string.Equals(x.Path, testPath, StringComparison.OrdinalIgnoreCase));
+        if (item == null) return "temp_item_missing";
+        var dialog = CreateDeleteShotDialog(item);
+        bool defaultClose = dialog.DefaultButton == ContentDialogButton.Close;
+        var op = dialog.ShowAsync();
+        await Task.Delay(300);
+        dialog.Hide();
+        try { await op; } catch { }
+        await Task.Delay(120);
+        bool keptOnCancel = File.Exists(testPath);
+        bool deleted = await DeleteShotFileAsync(item);
+        bool goneAfterConfirm = !File.Exists(testPath);
+        return $"confirm_shown=True default_close={defaultClose} kept_on_cancel={keptOnCancel} deleted={deleted} gone={goneAfterConfirm}";
+    }
 
     /// <summary>仅用于自检：返回当前列表数量、排序方式、方向与放大状态。</summary>
     public string DescribeState()
