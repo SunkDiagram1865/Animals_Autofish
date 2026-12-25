@@ -725,17 +725,22 @@ public sealed partial class MainWindow : Window
     /// <summary>检查发现的新版本信息（无更新时为 null），关于页据此自动显示「发现新版本」提示。</summary>
     public UpdateInfo? AvailableUpdate { get; private set; }
 
+    /// <summary>设置页「提醒更新」开关状态（prefs.update_notify，缺省开启）。</summary>
+    public bool UpdateReminderEnabled => JsonHelpers.GetBool(_store.Prefs, "update_notify", true);
+
     /// <summary>更新状态变化（关于页订阅后自动刷新「发现新版本」提示）。</summary>
     public event Action? UpdateAvailableChanged;
 
     /// <summary>设置侧边栏「关于」小红点并记录新版本信息（发现新版本显示 / 清除）。</summary>
     public void SetUpdateAvailable(bool available, UpdateInfo? info = null)
     {
-        UpdateAvailable = available;
-        AvailableUpdate = available ? info : null;
+        // 关闭「提醒更新」时不保留更新状态：不显示小红点，关于页也不再自动显示（只能手动点击检查）
+        bool effective = available && UpdateReminderEnabled;
+        UpdateAvailable = effective;
+        AvailableUpdate = effective ? info : null;
         void Apply()
         {
-            try { AboutUpdateDot.Visibility = available ? Visibility.Visible : Visibility.Collapsed; } catch { }
+            try { AboutUpdateDot.Visibility = effective ? Visibility.Visible : Visibility.Collapsed; } catch { }
             try { UpdateAvailableChanged?.Invoke(); } catch { }
         }
         if (_dq == null || _dq.HasThreadAccess) { Apply(); return; }
@@ -1147,6 +1152,24 @@ public sealed partial class MainWindow : Window
             NavView.SelectedItem = AboutItem;
             await Task.Delay(400);
             if (ContentFrame.Content is AboutPage aboutPageReopen) L($"about_update_reopen {aboutPageReopen.UpdateStatusSnapshot()}");
+            SetUpdateAvailable(false);
+            // 「提醒更新」关闭：不显示小红点，关于页也不自动弹出提示（需要用户手动点击检查更新）
+            await _store.SavePrefsAsync(new JsonObject { ["update_notify"] = false });
+            SetUpdateAvailable(true, fakeUpdate);
+            await Task.Delay(60);
+            L($"update_off_dot visible={AboutUpdateDot.Visibility} available={UpdateAvailable} tag={AvailableUpdate?.Tag}");
+            NavView.SelectedItem = SettingsItem;
+            await Task.Delay(250);
+            NavView.SelectedItem = AboutItem;
+            await Task.Delay(400);
+            if (ContentFrame.Content is AboutPage aboutPageOff)
+            {
+                L($"about_update_off {aboutPageOff.UpdateStatusSnapshot()}");
+                aboutPageOff.TestShowAvailableUpdate(fakeUpdate);
+                await Task.Delay(60);
+                L($"about_update_manual {aboutPageOff.UpdateStatusSnapshot()}");
+            }
+            await _store.SavePrefsAsync(new JsonObject { ["update_notify"] = true });
             SetUpdateAvailable(false);
 
             _store.ShowToast("自检提示", ToastKind.Info, 1500);

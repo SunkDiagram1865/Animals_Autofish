@@ -64,8 +64,9 @@ public sealed partial class AboutPage : Page
             _pageCts?.Cancel();
             _pageCts = new CancellationTokenSource();
             _ = LoadGithubProfileAsync(_pageCts.Token);
-            // 启动自动检查已发现新版本时，直接显示更新提示（无需手动点击「检查更新」）
-            if (MainWindow.Instance?.AvailableUpdate is UpdateInfo found) ShowAvailableUpdate(found);
+            // 开启「提醒更新」且启动自动检查已发现新版本时，直接显示更新提示（无需手动点击「检查更新」）
+            if (MainWindow.Instance is { UpdateReminderEnabled: true, AvailableUpdate: UpdateInfo found })
+                ShowAvailableUpdate(found);
             // 仅截图/回归用：--aboutcheck=1 自动触发一次检查更新
             if (Array.Exists(Environment.GetCommandLineArgs(),
                     a => a.Equals("--aboutcheck=1", StringComparison.OrdinalIgnoreCase)))
@@ -100,7 +101,7 @@ public sealed partial class AboutPage : Page
 
     private void OnUpdateAvailableChanged()
     {
-        if (!_pageLoaded) return;
+        if (!_pageLoaded || MainWindow.Instance is not { UpdateReminderEnabled: true }) return;
         if (MainWindow.Instance?.AvailableUpdate is UpdateInfo info) ShowAvailableUpdate(info);
     }
 
@@ -116,6 +117,9 @@ public sealed partial class AboutPage : Page
     /// <summary>自检用：检查更新区域当前显示状态。</summary>
     public string UpdateStatusSnapshot()
         => $"open={UpdateBar.IsOpen} msg=[{UpdateBar.Message}] link_visible={OpenReleaseLink.Visibility} link=[{OpenReleaseLink.Content}]";
+
+    /// <summary>自检用：模拟手动点击「检查更新」得到新版本结果。</summary>
+    public void TestShowAvailableUpdate(UpdateInfo info) => ShowAvailableUpdate(info);
 
     private async void CheckUpdate_Click(object sender, RoutedEventArgs e) => await CheckUpdateAsync();
 
