@@ -56,10 +56,16 @@ public sealed partial class AboutPage : Page
         Loaded += async (_, _) =>
         {
             _pageLoaded = true;
-            if (MainWindow.Instance != null) MainWindow.Instance.Closed += OnMainWindowClosed;
+            if (MainWindow.Instance != null)
+            {
+                MainWindow.Instance.Closed += OnMainWindowClosed;
+                MainWindow.Instance.UpdateAvailableChanged += OnUpdateAvailableChanged;
+            }
             _pageCts?.Cancel();
             _pageCts = new CancellationTokenSource();
             _ = LoadGithubProfileAsync(_pageCts.Token);
+            // 启动自动检查已发现新版本时，直接显示更新提示（无需手动点击「检查更新」）
+            if (MainWindow.Instance?.AvailableUpdate is UpdateInfo found) ShowAvailableUpdate(found);
             // 仅截图/回归用：--aboutcheck=1 自动触发一次检查更新
             if (Array.Exists(Environment.GetCommandLineArgs(),
                     a => a.Equals("--aboutcheck=1", StringComparison.OrdinalIgnoreCase)))
@@ -72,7 +78,11 @@ public sealed partial class AboutPage : Page
         {
             _pageLoaded = false;
             _profileLoaded = false;
-            if (MainWindow.Instance != null) MainWindow.Instance.Closed -= OnMainWindowClosed;
+            if (MainWindow.Instance != null)
+            {
+                MainWindow.Instance.Closed -= OnMainWindowClosed;
+                MainWindow.Instance.UpdateAvailableChanged -= OnUpdateAvailableChanged;
+            }
             try { _pageCts?.Cancel(); } catch { }
             _pageCts?.Dispose();
             _pageCts = null;
@@ -84,8 +94,28 @@ public sealed partial class AboutPage : Page
         // 窗口关闭时页面不一定先触发 Unloaded：这里立即标记并取消在途请求，避免关闭后回写 UI 导致 fail-fast
         _pageLoaded = false;
         _profileLoaded = false;
+        MainWindow.Instance?.UpdateAvailableChanged -= OnUpdateAvailableChanged;
         try { _pageCts?.Cancel(); } catch { }
     }
+
+    private void OnUpdateAvailableChanged()
+    {
+        if (!_pageLoaded) return;
+        if (MainWindow.Instance?.AvailableUpdate is UpdateInfo info) ShowAvailableUpdate(info);
+    }
+
+    /// <summary>在「检查更新」位置显示发现新版本的提示与打开按钮（自动检查/手动检查共用）。</summary>
+    private void ShowAvailableUpdate(UpdateInfo info)
+    {
+        _releaseUrl = info.Url;
+        OpenReleaseLink.Content = $"打开最新版本页面（{info.Tag}）";
+        OpenReleaseLink.Visibility = Visibility.Visible;
+        SetStatus(InfoBarSeverity.Success, $"发现新版本：{info.Tag}（当前版本 {AppDefaults.AppVersion}）");
+    }
+
+    /// <summary>自检用：检查更新区域当前显示状态。</summary>
+    public string UpdateStatusSnapshot()
+        => $"open={UpdateBar.IsOpen} msg=[{UpdateBar.Message}] link_visible={OpenReleaseLink.Visibility} link=[{OpenReleaseLink.Content}]";
 
     private async void CheckUpdate_Click(object sender, RoutedEventArgs e) => await CheckUpdateAsync();
 
@@ -111,16 +141,13 @@ public sealed partial class AboutPage : Page
             bool newer = latest > current;
             if (newer)
             {
-                _releaseUrl = info.Url;
-                OpenReleaseLink.Content = $"打开最新版本页面（{info.Tag}）";
-                OpenReleaseLink.Visibility = Visibility.Visible;
-                SetStatus(InfoBarSeverity.Success, $"发现新版本：{info.Tag}（当前版本 {AppDefaults.AppVersion}）");
+                ShowAvailableUpdate(info);
             }
             else
             {
                 SetStatus(InfoBarSeverity.Success, $"已是最新版本（当前版本 {AppDefaults.AppVersion}）");
             }
-            MainWindow.Instance?.SetUpdateAvailable(newer);
+            MainWindow.Instance?.SetUpdateAvailable(newer, info);
         }
         catch (Exception ex)
         {

@@ -722,13 +722,21 @@ public sealed partial class MainWindow : Window
     /// <summary>启动检查结果：是否有新版本显示（侧边栏「关于」小红点）。</summary>
     public bool UpdateAvailable { get; private set; }
 
-    /// <summary>设置侧边栏「关于」小红点（发现新版本显示 / 清除）。</summary>
-    public void SetUpdateAvailable(bool available)
+    /// <summary>检查发现的新版本信息（无更新时为 null），关于页据此自动显示「发现新版本」提示。</summary>
+    public UpdateInfo? AvailableUpdate { get; private set; }
+
+    /// <summary>更新状态变化（关于页订阅后自动刷新「发现新版本」提示）。</summary>
+    public event Action? UpdateAvailableChanged;
+
+    /// <summary>设置侧边栏「关于」小红点并记录新版本信息（发现新版本显示 / 清除）。</summary>
+    public void SetUpdateAvailable(bool available, UpdateInfo? info = null)
     {
         UpdateAvailable = available;
+        AvailableUpdate = available ? info : null;
         void Apply()
         {
             try { AboutUpdateDot.Visibility = available ? Visibility.Visible : Visibility.Collapsed; } catch { }
+            try { UpdateAvailableChanged?.Invoke(); } catch { }
         }
         if (_dq == null || _dq.HasThreadAccess) { Apply(); return; }
         _dq.TryEnqueue(Apply);
@@ -744,7 +752,7 @@ public sealed partial class MainWindow : Window
             if (info == null || string.IsNullOrWhiteSpace(info.Tag)) return;
             // 等待网络期间用户可能关闭了提醒更新开关
             if (!JsonHelpers.GetBool(_store.Prefs, "update_notify", true)) return;
-            SetUpdateAvailable(UpdateService.IsNewer(info.Tag));
+            SetUpdateAvailable(UpdateService.IsNewer(info.Tag), info);
         }
         catch
         {
@@ -1123,12 +1131,23 @@ public sealed partial class MainWindow : Window
             L($"page=about current={ContentFrame.CurrentSourcePageType?.Name}");
             if (ContentFrame.Content is AboutPage aboutPage) L($"about {aboutPage.Describe()}");
             L($"titlebar_subtitle=[{AppTitleBar.Subtitle}] title=[{Title}]");
-            SetUpdateAvailable(true);
-            await Task.Delay(60);
-            L($"update_dot_on visible={AboutUpdateDot.Visibility} available={UpdateAvailable}");
+            var fakeUpdate = new UpdateInfo("v9.9.9", UpdateService.RepoUrl + "/releases/tag/v9.9.9");
+            SetUpdateAvailable(true, fakeUpdate);
+            await Task.Delay(80);
+            L($"update_dot_on visible={AboutUpdateDot.Visibility} available={UpdateAvailable} tag={AvailableUpdate?.Tag}");
+            if (ContentFrame.Content is AboutPage aboutPageAuto) L($"about_update_auto {aboutPageAuto.UpdateStatusSnapshot()}");
             SetUpdateAvailable(false);
             await Task.Delay(60);
             L($"update_dot_off visible={AboutUpdateDot.Visibility} available={UpdateAvailable}");
+            // 自动检查先发现更新（不在关于页）→ 之后打开关于页应直接显示更新提示
+            NavView.SelectedItem = SettingsItem;
+            await Task.Delay(250);
+            SetUpdateAvailable(true, fakeUpdate);
+            await Task.Delay(60);
+            NavView.SelectedItem = AboutItem;
+            await Task.Delay(400);
+            if (ContentFrame.Content is AboutPage aboutPageReopen) L($"about_update_reopen {aboutPageReopen.UpdateStatusSnapshot()}");
+            SetUpdateAvailable(false);
 
             _store.ShowToast("自检提示", ToastKind.Info, 1500);
             await Task.Delay(300);
