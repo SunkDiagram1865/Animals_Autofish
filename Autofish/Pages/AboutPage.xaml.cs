@@ -243,6 +243,28 @@ public sealed partial class AboutPage : Page
             stream.Seek(0);
             if (svg)
             {
+                // WinUI 自带的 SvgImageSource（Direct2D SVG）不渲染 <text> 与 CSS class 样式，
+                // 带文字的统计卡片（github-readme-stats 等）只会显示底框（两条黑条 / 纯白）。
+                // 含 <text> 的 SVG 先用 Svg.Skia 栅格化为 PNG 位图再显示，简单图标仍走 SvgImageSource。
+                if (ContainsTextElement(bytes))
+                {
+                    var png = await Task.Run(() => SvgRasterizer.TryRasterize(bytes), token);
+                    if (png != null && !token.IsCancellationRequested)
+                    {
+                        var pngStream = new InMemoryRandomAccessStream();
+                        using (var pw = new DataWriter(pngStream.GetOutputStreamAt(0)))
+                        {
+                            pw.WriteBytes(png);
+                            await pw.StoreAsync();
+                            await pw.FlushAsync();
+                            pw.DetachStream();
+                        }
+                        pngStream.Seek(0);
+                        var raster = new BitmapImage();
+                        await raster.SetSourceAsync(pngStream);
+                        return raster;
+                    }
+                }
                 var svgImage = new SvgImageSource();
                 await svgImage.SetSourceAsync(stream);
                 return svgImage;
@@ -255,6 +277,13 @@ public sealed partial class AboutPage : Page
         {
             return null;
         }
+    }
+
+    /// <summary>SVG 是否包含 &lt;text&gt; 元素（此类 SVG 的 WinUI 原生 SvgImageSource 只画底框）。</summary>
+    private static bool ContainsTextElement(byte[] bytes)
+    {
+        ReadOnlySpan<byte> needle = "<text"u8;
+        return bytes.AsSpan().IndexOf(needle) >= 0;
     }
 
     private async void LoadMarkdownImageAsync(Image image, HyperlinkButton fallback, string url, string alt, CancellationToken ct)

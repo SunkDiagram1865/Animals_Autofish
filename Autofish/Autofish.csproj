@@ -33,6 +33,8 @@
     <PackageReference Include="Microsoft.Windows.CsWinRT" Version="2.2.0" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.4948" />
     <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" Version="8.3.261208" />
+    <!-- 关于页 README 里带文字的 SVG（github-readme-stats 等）：WinUI SvgImageSource 不渲染 <text>，用 Svg.Skia 栅格化 -->
+    <PackageReference Include="Svg.Skia" Version="6.0.0" />
   </ItemGroup>
 
   <ItemGroup>
