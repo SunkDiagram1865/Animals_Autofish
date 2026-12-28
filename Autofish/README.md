@@ -9,6 +9,7 @@
 | 目标框架 | `net10.0-windows10.0.26100.0`（本机 Windows SDK 26100；Gallery 用 22621） |
 | UI | WinUI 3（C# + XAML，`UseWinUI=true`，`App.xaml` 加载 `XamlControlsResources`） |
 | Windows App SDK | `2.7.2`（自包含，`WindowsPackageType=None`、`WindowsAppSDKSelfContained=true`） |
+| .NET 运行时 | 框架依赖发布（`SelfContained=false`、非单文件）；目标机需安装 **.NET 10 Runtime (x64)** |
 | 投影 / 构建工具 | `Microsoft.Windows.CsWinRT 2.2.0`、`Microsoft.Windows.SDK.BuildTools 10.0.26100.4948` |
 | 社区工具包 | `CommunityToolkit.WinUI.Controls.SettingsControls 8.3.261208`（`SettingsCard` / `SettingsExpander`） |
 
@@ -25,6 +26,7 @@
 ```
 Autofish/
 ├─ Autofish.csproj / app.manifest / build_native.ps1
+├─ launcher/                    launcher.cpp / build_launcher.ps1（检查 .NET 10 运行时并拉起主程序）
 ├─ App.xaml(.cs)                XamlControlsResources + 品质/状态色 ThemeDictionaries
 ├─ MainWindow.xaml(.cs)         标题栏 + NavigationView + Frame + InfoBar + 窗口初始化
 ├─ Pages/
@@ -40,12 +42,12 @@ Autofish/
 │  └─ AppStore.cs               1.5s 轮询 /api/state，保存配置与偏好，Toast/最小化事件
 ├─ Assets/                      icon.ico、extend_dialog.jpg
 ├─ screenshots/                 界面核验截图
-└─ publish/Autofish.exe         单文件成品（92.3 MB，已带 Assets/）
+└─ publish/                     发布输出：Autofish.exe（原生启动器）+ AutofishApp.exe（主程序）+ 依赖/Assets/XBF/PRI
 ```
 
 ## 运行与数据
 
-- 直接运行 `publish\Autofish.exe`。
+- 运行 `publish\Autofish.exe`：这是原生启动器，**每次启动**都会检查本机是否安装 .NET 10 Runtime (x64)，缺少时自动打开微软下载页；存在时启动同目录 `AutofishApp.exe` 并等待其退出。
 - 数据目录解析：`AUTOFISH_DATA_DIR` → exe 同目录（含引擎）→ 从 exe 目录逐级向上找 `WinUI\dist`（存在 `config.json` 或 `AutofishEngine.exe`）。
 - 自动拉起/复用 `WinUI\dist\AutofishEngine.exe`（真实 Bot / OCR / 热键 / 统计后端），退出时结束自己启动的引擎。
 - 与旧桌面版共用 `WinUI\dist` 下的 `config.json`、`prefs.json`、`logs\`、`models\`、`onnxruntime.dll`。
@@ -56,7 +58,7 @@ Autofish/
 powershell -ExecutionPolicy Bypass -File build_native.ps1
 ```
 
-脚本会执行 Release 单文件发布并把 `Assets\` 复制到 `publish\Assets\`。
+脚本会以框架依赖（`--self-contained false`、非单文件）方式发布 Release 输出，编译 `launcher\launcher.cpp` 为 `publish\Autofish.exe`，并把全部输出文件（含 `Assets\`、XAML `.xbf`/`.pri`）同步到 `publish\`。
 
 ## 验收入口（隐藏桌面可用）
 

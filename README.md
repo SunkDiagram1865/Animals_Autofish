@@ -1,7 +1,7 @@
 # Animals_Autofish
 面向《Party Animals》钓鱼玩法的 Windows 桌面自动化工具。当前主线为**原生 C#/XAML 前端 + C++20 无窗口引擎**，两者通过本地回环 HTTP 通信。
 
-- **前端**：WinUI 3 / Windows App SDK，C# + XAML，按微软官方 WinUI-Gallery 基准构建（非网页套壳）
+- **前端**：WinUI 3 / Windows App SDK，C# + XAML，按微软官方 WinUI-Gallery 基准构建（非网页套壳）；框架依赖 .NET，运行需要 **.NET 10 Runtime (x64)**
 - **引擎**：C++20，Win32 / GDI+ / ONNX Runtime OCR / 低级键盘钩子 / 分层置顶覆盖层
 - **通信**：`http://127.0.0.1:5180`（可用 `AUTOFISH_ENGINE_PORT` 覆盖）
 
@@ -45,7 +45,8 @@
 
 ```
 ┌──────────────────────────────────────────────┐
-│  Autofish.exe   C#/XAML · WinUI 3             │
+│  Autofish.exe（原生启动器，检查 .NET 10 运行时）│
+│  └─ AutofishApp.exe   C#/XAML · WinUI 3       │
 │  MainWindow / Pages / Dialogs / Services      │
 │  EngineClient: 启动引擎 + 1.5s 轮询 /api/state│
 │  AppStore: 状态、配置、偏好、Toast             │
@@ -80,6 +81,7 @@ Animals_Autofish/
 ├─ config.json                  默认配置模板（抛竿 900ms、热键 1/2、张力 0~21）
 ├─ Autofish/                    C#/XAML 前端
 │  ├─ Autofish.csproj / app.manifest / build_native.ps1 / README.md
+│  ├─ launcher/                launcher.cpp / build_launcher.ps1（检查 .NET 并拉起主程序）
 │  ├─ App.xaml(.cs)            XamlControlsResources + 主题字典
 │  ├─ MainWindow.xaml(.cs)     标题栏 + NavigationView + InfoBar
 │  ├─ Pages/                   Home / Stats / Console / Settings（各 .xaml + .xaml.cs）
@@ -105,12 +107,12 @@ Animals_Autofish/
 | 操作系统 | Windows 10/11 x64 |
 | MSVC | Visual Studio 2022，MSVC 14.44.35207，C++20，`/MT` |
 | Windows SDK | 10.0.26100.0 |
-| .NET | .NET 10 SDK，`net10.0-windows10.0.26100.0`，`RuntimeIdentifier=win-x64`，自包含单文件发布 |
+| .NET | 构建：.NET 10 SDK，`net10.0-windows10.0.26100.0`，`RuntimeIdentifier=win-x64`，**框架依赖发布**（不打包运行时）；运行：目标机需安装 **.NET 10 Runtime (x64)** |
 | NuGet（前端） | `Microsoft.WindowsAppSDK 2.7.2`、`Microsoft.Windows.CsWinRT 2.2.0`、`Microsoft.Windows.SDK.BuildTools 10.0.26100.4948`、`CommunityToolkit.WinUI.Controls.SettingsControls 8.3.261208` |
 | ONNX Runtime | win-x64 原生包：需 `build\native\include\onnxruntime_cxx_api.h`、`runtimes\win-x64\native\onnxruntime.lib` 与 `onnxruntime.dll` |
 | OCR 模型 | PaddleOCR `ch_PP-OCRv4_det_infer.onnx` + `ch_PP-OCRv4_rec_infer.onnx`（放到数据目录 `models\`） |
 | VC 运行库 | `concrt140.dll`、`msvcp140*.dll`、`vcruntime140*.dll`（随 VC++ 运行库分发） |
-| NSIS | 3.10，含 `MUI2.nsh` / `LogicLib.nsh` |
+| NSIS | 3.10，含 `MUI2.nsh` / `LogicLib.nsh` / `nsDialogs.nsh` / `FileFunc.nsh` |
 
 > `WinUI/build_engine.ps1` 顶部 `MSVC`/`SDK`/`sdkVer` 为本机绝对路径，`$deps` 取 `../_deps`。换机器时按需修改这三个变量，并把 ONNX Runtime 原生包解到 `_deps/onnxruntime`。
 
@@ -124,24 +126,24 @@ Animals_Autofish/
 # 1) 编译 C++ 引擎 -> WinUI\dist\AutofishEngine.exe
 powershell -ExecutionPolicy Bypass -File WinUI\build_engine.ps1
 
-# 2) 发布 C# 前端 -> Autofish\publish\Autofish.exe（自包含单文件，约 94.5 MB）
+# 2) 发布 C# 前端（框架依赖 + 原生启动器）-> Autofish\publish\Autofish.exe + AutofishApp.exe 等
 powershell -ExecutionPolicy Bypass -File Autofish\build_native.ps1
 ```
 
-`build_native.ps1` 会清理 `bin/obj` 的 Release 输出、发布到临时 `publish_stage_*`、校验哈希后再替换 `publish\Autofish.exe`；若旧 exe 正在运行会改名为 `Autofish.old.exe` 而不是强行覆盖。
+`build_native.ps1` 会清理 `bin/obj` 的 Release 输出、以 `--self-contained false` 发布到临时 `publish_stage_*`、调用 `launcher\build_launcher.ps1` 编译原生启动器 `Autofish.exe`、校验哈希后同步全部输出到 `publish\`（保留用户数据）；若旧文件被占用会改名为 `*.old` 而不是强行覆盖。发布输出是完整文件夹（含 XAML 的 `.xbf` / `.pri`、Windows App SDK 文件与原生启动器），不会再往 `%TEMP%\.net\` 解压运行时。
 
-**组装 `installer/payload/`**（17 个文件，不入库）：
+**组装 `installer/payload/`**（不入库）：把 `Autofish\publish\` 里的全部程序文件复制进 payload，**排除 `*.pdb`**，并确保不带入 `config.json` / `prefs.json` / `logs\` / `Screenshots\` / 自检日志；再并入：
 
 ```
-Autofish.exe                     ← Autofish\publish\
 AutofishEngine.exe               ← WinUI\dist\
 onnxruntime.dll                  ← ONNX Runtime 原生包
 concrt140.dll / msvcp140.dll / msvcp140_1.dll / msvcp140_2.dll /
 msvcp140_atomic_wait.dll / msvcp140_codecvt_ids.dll /
 vcruntime140.dll / vcruntime140_1.dll / vcruntime140_threads.dll
-Assets\icon.ico / Assets\tension_bg.jpg / Assets\extend_dialog.jpg
 models\ch_PP-OCRv4_det_infer.onnx / models\ch_PP-OCRv4_rec_infer.onnx
 ```
+
+（`Autofish.exe` 启动器、`AutofishApp.exe` 主程序、`Assets\`、XAML 资源与依赖 DLL 均已随 `publish\` 输出。）
 
 **打包**：脚本内 `PAYLOAD` / `OUTFILE` 已改为可由命令行覆盖的宏（原工作目录脚本用的是绝对路径），因此任意机器都可构建：
 
@@ -149,14 +151,14 @@ models\ch_PP-OCRv4_det_infer.onnx / models\ch_PP-OCRv4_rec_infer.onnx
 makensis /DPAYLOAD="<payload 绝对路径>" /DOUTFILE="<输出 exe 路径>" installer\AutofishSetup.nsi
 ```
 
-安装包装到 `$LOCALAPPDATA\Autofish`、无需管理员权限；安装后生成 `uninstall.exe`（共 18 个文件）。卸载只删除程序文件，**保留** `config.json` / `prefs.json` / `logs\` / `Screenshots\`（传奇品质截图，仅在触发截图时创建）。
+安装包装到 `$LOCALAPPDATA\Autofish`、无需管理员权限；安装前会显示「快捷方式」页面，**创建桌面快捷方式**与**在开始菜单中显示**两项默认都不勾选，由用户手动选择。静默安装默认不创建快捷方式，可用 `/DESKTOPSHORTCUT` / `/STARTMENUSHORTCUT` 显式启用。卸载删除全部程序文件，**保留** `config.json` / `prefs.json` / `logs\` / `Screenshots\`（传奇品质截图，仅在触发截图时创建）。
 
 ---
 
 ## 运行
 
 1. 启动游戏并进入钓鱼地图；游戏需使用**无边框窗口**或**窗口化**模式，不能独占全屏。
-2. 运行 `Autofish.exe`；主程序自动拉起引擎并等待 `/api/ping` 就绪。
+2. 运行 `Autofish.exe`：这是原生启动器，**每次启动**都会检查本机是否安装 **.NET 10 Runtime (x64)**；没有则自动用默认浏览器打开 `https://dotnet.microsoft.com/download/dotnet/10.0` 供下载安装，已安装则拉起同目录 `AutofishApp.exe`（主程序自动拉起引擎并等待 `/api/ping` 就绪）。
 3. 按热键或点击主页「开始」启动脚本，默认 `1` 开始 / `2` 停止、抛竿 900ms。
 
 首次运行会在数据目录自动生成 `config.json` / `prefs.json` / `logs\`；仓库根目录的 `config.json` 只是默认模板，运行时不会写回它。
@@ -168,6 +170,7 @@ makensis /DPAYLOAD="<payload 绝对路径>" /DOUTFILE="<输出 exe 路径>" inst
 | `AUTOFISH_DATA_DIR` | 覆盖数据目录（配置/日志/模型所在处） |
 | `AUTOFISH_ENGINE_PORT` | 覆盖本地 HTTP 端口（默认 5180） |
 | `AUTOFISH_TEST_PAUSE` / `AUTOFISH_TEST_EMIT` / `AUTOFISH_TEST_FISH` | 仅测试钩子，模拟引擎事件用于自检 |
+| `AUTOFISH_LAUNCHER_FORCE_MISSING` / `AUTOFISH_LAUNCHER_NO_BROWSER` | 仅启动器测试钩子：模拟缺少运行库 / 不打开浏览器（缺少时返回 42） |
 
 ---
 

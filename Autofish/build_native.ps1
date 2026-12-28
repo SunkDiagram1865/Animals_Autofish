@@ -27,73 +27,78 @@ foreach ($dir in @("bin\x64\Release", "obj\x64\Release")) {
     }
 }
 
-Write-Output "[1/4] dotnet publish (single-file, win-x64)"
-dotnet publish -c Release -p:Platform=x64 -r win-x64 --self-contained true -o $stage -v:q -clp:ErrorsOnly
+Write-Output "[1/5] dotnet publish (framework-dependent .NET 10, win-x64)"
+# Framework-dependent .NET: requires the .NET 10 Runtime (x64) on the target machine.
+# Windows App SDK stays self-contained, so only the .NET runtime is a prerequisite.
+dotnet publish -c Release -p:Platform=x64 -r win-x64 --self-contained false `
+    -p:EnableSourceControlManagerQueries=false -p:NuGetAudit=false -o $stage -v:q -clp:ErrorsOnly
 if ($LASTEXITCODE -ne 0) { Write-Output "PUBLISH FAILED"; exit 1 }
-$stageExe = Join-Path $stage "Autofish.exe"
-if (-not (Test-Path $stageExe)) { Write-Output "PUBLISH FAILED: no exe"; exit 1 }
+$stageApp = Join-Path $stage "AutofishApp.exe"
+if (-not (Test-Path -LiteralPath $stageApp)) { Write-Output "PUBLISH FAILED: no AutofishApp.exe"; exit 1 }
 
-Write-Output "[2/4] copy Assets next to the published exe"
-$binAssets = Join-Path $PSScriptRoot "bin\x64\Release\net10.0-windows10.0.26100.0\win-x64\Assets"
+Write-Output "[2/5] build native launcher (Autofish.exe)"
+$launcherStage = Join-Path $stage "Autofish.exe"
+& (Join-Path $PSScriptRoot "launcher\build_launcher.ps1") -OutFile $launcherStage
+if (-not (Test-Path -LiteralPath $launcherStage)) { Write-Output "LAUNCHER BUILD FAILED"; exit 1 }
+
+# Assets are Content items and normally copied by publish; keep a fallback for safety.
 $stageAssets = Join-Path $stage "Assets"
-[System.IO.Directory]::CreateDirectory($stageAssets) | Out-Null
-foreach ($f in Get-ChildItem $binAssets) {
-    [System.IO.File]::Copy($f.FullName, (Join-Path $stageAssets $f.Name), $true)
+if (-not (Test-Path -LiteralPath (Join-Path $stageAssets "icon.ico"))) {
+    $binAssets = Join-Path $PSScriptRoot "bin\x64\Release\net10.0-windows10.0.26100.0\win-x64\Assets"
+    if (Test-Path -LiteralPath $binAssets) {
+        [System.IO.Directory]::CreateDirectory($stageAssets) | Out-Null
+        foreach ($f in Get-ChildItem -LiteralPath $binAssets -File) {
+            [System.IO.File]::Copy($f.FullName, (Join-Path $stageAssets $f.Name), $true)
+        }
+    }
 }
 
 $final = Join-Path $PSScriptRoot "publish"
 [System.IO.Directory]::CreateDirectory($final) | Out-Null
-$finalAssets = Join-Path $final "Assets"
-[System.IO.Directory]::CreateDirectory($finalAssets) | Out-Null
-$targetExe = Join-Path $final "Autofish.exe"
-
-Write-Output "[3/4] replace exe in publish (delete or rename old first, never overwrite in place)"
-if (Test-Path $targetExe) {
-    $removed = $false
-    try {
-        [System.IO.File]::Delete($targetExe)
-        $removed = $true
-    } catch {
+Write-Output "[3/5] sync publish output (preserving user data in publish)"
+$stageLen = $stage.Length + 1
+foreach ($f in (Get-ChildItem -LiteralPath $stage -Recurse -File)) {
+    $rel = $f.FullName.Substring($stageLen)
+    $dst = Join-Path $final $rel
+    $dstDir = Split-Path -Parent $dst
+    if (-not (Test-Path -LiteralPath $dstDir)) {
+        [System.IO.Directory]::CreateDirectory($dstDir) | Out-Null
+    }
+    if (Test-Path -LiteralPath $dst) {
         $removed = $false
-    }
-    if (-not $removed) {
-        $bak = Join-Path $final "Autofish.old.exe"
-        if (Test-Path $bak) {
-            try { [System.IO.File]::Delete($bak) } catch { }
+        try {
+            [System.IO.File]::Delete($dst)
+            $removed = $true
+        } catch {
+            $removed = $false
         }
-        Rename-Item $targetExe "Autofish.old.exe" -ErrorAction Stop
-        Write-Output "NOTE: previous exe was running; moved to Autofish.old.exe"
+        if (-not $removed) {
+            $bak = $dst + ".old"
+            try { if (Test-Path -LiteralPath $bak) { [System.IO.File]::Delete($bak) } } catch { }
+            try {
+                Move-Item -LiteralPath $dst -Destination $bak -ErrorAction Stop
+            } catch {
+                throw ("cannot replace " + $rel + " (is the app still running?): " + $_.Exception.Message)
+            }
+            Write-Output ("NOTE: " + $rel + " was in use; moved to .old")
+        }
+    }
+    [System.IO.File]::Copy($f.FullName, $dst, $true)
+    $srcHash = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash
+    $dstHash = (Get-FileHash -LiteralPath $dst -Algorithm SHA256).Hash
+    if ($srcHash -ne $dstHash) {
+        Write-Output ("COPY VERIFY FAILED: " + $rel)
+        exit 1
     }
 }
-[System.IO.File]::Copy($stageExe, $targetExe, $true)
 
-$srcHash = (Get-FileHash $stageExe -Algorithm SHA256).Hash
-$dstHash = (Get-FileHash $targetExe -Algorithm SHA256).Hash
-if ($srcHash -ne $dstHash) {
-    Write-Output ("COPY VERIFY FAILED: src=" + (Get-Item $stageExe).Length + " dst=" + (Get-Item $targetExe).Length)
-    exit 1
-}
-
-$stagePdb = Join-Path $stage "Autofish.pdb"
-if (Test-Path $stagePdb) { [System.IO.File]::Copy($stagePdb, (Join-Path $final "Autofish.pdb"), $true) }
-foreach ($asset in Get-ChildItem $stageAssets) {
-    $dst = Join-Path $finalAssets $asset.Name
-    if (Test-Path $dst) {
-        try { [System.IO.File]::Delete($dst) } catch { }
-    }
-    try { [System.IO.File]::Copy($asset.FullName, $dst, $true) } catch { }
-}
-
-Write-Output "[4/4] cleanup stage"
+Write-Output "[4/5] cleanup stage"
 try { [System.IO.Directory]::Delete($stage, $true) } catch { }
-$oldBak = Join-Path $final "Autofish.old.exe"
-if (Test-Path $oldBak) {
-    try {
-        [System.IO.File]::Delete($oldBak)
-    } catch {
-        Write-Output "NOTE: Autofish.old.exe is still in use; it will be removed on next build"
-    }
-}
 
-$size = [math]::Round((Get-Item $targetExe).Length / 1MB, 1)
-Write-Output ("BUILD OK Autofish.exe " + $size + " MB (sha256 " + $dstHash.Substring(0,12) + ")")
+Write-Output "[5/5] summary"
+$finalLauncher = Join-Path $final "Autofish.exe"
+$finalApp = Join-Path $final "AutofishApp.exe"
+$dllCount = (Get-ChildItem -LiteralPath $final -Filter *.dll -File -ErrorAction SilentlyContinue | Measure-Object).Count
+$totalMb = [math]::Round(((Get-ChildItem -LiteralPath $final -Recurse -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum / 1MB), 1)
+Write-Output ("BUILD OK launcher=" + (Get-Item -LiteralPath $finalLauncher).Length + " bytes app=" + (Get-Item -LiteralPath $finalApp).Length + " bytes dlls=" + $dllCount + " publish_total=" + $totalMb + " MB")
+Write-Output "NOTE: target machine needs .NET 10 Runtime (x64); launcher opens https://dotnet.microsoft.com/download/dotnet/10.0 when missing"
