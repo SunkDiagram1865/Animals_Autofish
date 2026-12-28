@@ -4,6 +4,8 @@ Unicode true
 
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
+!include "nsDialogs.nsh"
+!include "FileFunc.nsh"
 
 !define APPNAME    "猛兽派对自动钓鱼"
 !define APPVERSION "1.3.7"
@@ -18,6 +20,13 @@ Unicode true
   !define OUTFILE "Animals_Autofish_v1.3.7.exe"
 !endif
 !define REGKEY     "Software\Microsoft\Windows\CurrentVersion\Uninstall\Autofish"
+
+; 快捷方式选项（默认都不创建，用户在安装前手动勾选）
+Var hDesktopCheck
+Var hStartMenuCheck
+Var CreateDesktopShortcut
+Var CreateStartMenuShortcut
+Var ArgOpt
 
 Name "${APPNAME} ${APPVERSION}"
 OutFile "${OUTFILE}"
@@ -38,6 +47,7 @@ BrandingText "${APPNAME} ${APPVERSION}"
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
+Page custom ShortcutPageCreate ShortcutPageLeave
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
 
@@ -45,6 +55,56 @@ BrandingText "${APPNAME} ${APPVERSION}"
 !insertmacro MUI_UNPAGE_INSTFILES
 
 !insertmacro MUI_LANGUAGE "SimpChinese"
+
+; 静默安装也可用 /DESKTOPSHORTCUT /STARTMENUSHORTCUT 显式创建（默认都不创建）
+Function .onInit
+  StrCpy $CreateDesktopShortcut "0"
+  StrCpy $CreateStartMenuShortcut "0"
+  ${GetParameters} $R0
+  ${GetOptions} $R0 "/DESKTOPSHORTCUT" $ArgOpt
+  ${If} ${Errors}
+    StrCpy $CreateDesktopShortcut "0"
+  ${Else}
+    StrCpy $CreateDesktopShortcut "1"
+  ${EndIf}
+  ${GetOptions} $R0 "/STARTMENUSHORTCUT" $ArgOpt
+  ${If} ${Errors}
+    StrCpy $CreateStartMenuShortcut "0"
+  ${Else}
+    StrCpy $CreateStartMenuShortcut "1"
+  ${EndIf}
+FunctionEnd
+
+Function ShortcutPageCreate
+  !insertmacro MUI_HEADER_TEXT "快捷方式" "请选择是否创建快捷方式（默认都不创建）。"
+  nsDialogs::Create 1018
+  Pop $0
+  ${If} $0 == error
+    Abort
+  ${EndIf}
+
+  ${NSD_CreateLabel} 0 0 100% 24u "安装程序可以创建以下快捷方式。两项默认都不勾选，请按需选择："
+  Pop $0
+
+  ${NSD_CreateCheckbox} 0 34u 100% 12u "创建桌面快捷方式"
+  Pop $hDesktopCheck
+  ${If} $CreateDesktopShortcut == 1
+    ${NSD_Check} $hDesktopCheck
+  ${EndIf}
+
+  ${NSD_CreateCheckbox} 0 54u 100% 12u "在开始菜单中显示"
+  Pop $hStartMenuCheck
+  ${If} $CreateStartMenuShortcut == 1
+    ${NSD_Check} $hStartMenuCheck
+  ${EndIf}
+
+  nsDialogs::Show
+FunctionEnd
+
+Function ShortcutPageLeave
+  ${NSD_GetState} $hDesktopCheck $CreateDesktopShortcut
+  ${NSD_GetState} $hStartMenuCheck $CreateStartMenuShortcut
+FunctionEnd
 
 ; ---------------- 安装 ----------------
 Section "主程序（必需）" SecMain
@@ -62,11 +122,15 @@ Section "主程序（必需）" SecMain
   ; payload 内只有程序必需文件：主程序、引擎、onnxruntime、VC 运行时、models、Assets
   File /r "${PAYLOAD}\*.*"
 
-  ; 快捷方式
-  CreateDirectory "$SMPROGRAMS\${APPNAME}"
-  CreateShortCut "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk" "$INSTDIR\${EXENAME}" "" "$INSTDIR\Assets\icon.ico" 0
-  CreateShortCut "$SMPROGRAMS\${APPNAME}\卸载 ${APPNAME}.lnk" "$INSTDIR\uninstall.exe" "" "$INSTDIR\Assets\icon.ico" 0
-  CreateShortCut "$DESKTOP\${APPNAME}.lnk" "$INSTDIR\${EXENAME}" "" "$INSTDIR\Assets\icon.ico" 0
+  ; 快捷方式（默认关闭，按用户在安装前的勾选创建）
+  ${If} $CreateStartMenuShortcut == 1
+    CreateDirectory "$SMPROGRAMS\${APPNAME}"
+    CreateShortCut "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk" "$INSTDIR\${EXENAME}" "" "$INSTDIR\Assets\icon.ico" 0
+    CreateShortCut "$SMPROGRAMS\${APPNAME}\卸载 ${APPNAME}.lnk" "$INSTDIR\uninstall.exe" "" "$INSTDIR\Assets\icon.ico" 0
+  ${EndIf}
+  ${If} $CreateDesktopShortcut == 1
+    CreateShortCut "$DESKTOP\${APPNAME}.lnk" "$INSTDIR\${EXENAME}" "" "$INSTDIR\Assets\icon.ico" 0
+  ${EndIf}
 
   ; 卸载信息（当前用户，无需管理员）
   WriteUninstaller "$INSTDIR\uninstall.exe"
@@ -88,34 +152,38 @@ SectionEnd
 
 ; ---------------- 卸载 ----------------
 Section "Uninstall"
-  ; 只删除程序文件，保留用户数据（config.json / prefs.json / logs）
-  Delete "$INSTDIR\${EXENAME}"
-  Delete "$INSTDIR\AutofishEngine.exe"
-  Delete "$INSTDIR\onnxruntime.dll"
-  Delete "$INSTDIR\concrt140.dll"
-  Delete "$INSTDIR\msvcp140.dll"
-  Delete "$INSTDIR\msvcp140_1.dll"
-  Delete "$INSTDIR\msvcp140_2.dll"
-  Delete "$INSTDIR\msvcp140_atomic_wait.dll"
-  Delete "$INSTDIR\msvcp140_codecvt_ids.dll"
-  Delete "$INSTDIR\vcruntime140.dll"
-  Delete "$INSTDIR\vcruntime140_1.dll"
-  Delete "$INSTDIR\vcruntime140_threads.dll"
-  Delete "$INSTDIR\Assets\icon.ico"
-  Delete "$INSTDIR\Assets\tension_bg.jpg"
-  Delete "$INSTDIR\Assets\extend_dialog.jpg"
-  Delete "$INSTDIR\models\ch_PP-OCRv4_det_infer.onnx"
-  Delete "$INSTDIR\models\ch_PP-OCRv4_rec_infer.onnx"
-  Delete "$INSTDIR\uninstall.exe"
-  RMDir "$INSTDIR\Assets"
-  RMDir "$INSTDIR\models"
-  ; 若目录内仍有用户数据则保留该目录
-  RMDir "$INSTDIR"
+  ; 删除全部程序文件（框架依赖版文件较多），保留用户数据：
+  ; config.json / prefs.json / logs / Screenshots / 自检日志。
+  FindFirst $0 $1 "$INSTDIR\*.*"
+  UninstLoop:
+    StrCmp $1 "" UninstDone
+    StrCmp $1 "." UninstNext
+    StrCmp $1 ".." UninstNext
+    StrCmp $1 "config.json" UninstNext
+    StrCmp $1 "prefs.json" UninstNext
+    StrCmp $1 "logs" UninstNext
+    StrCmp $1 "Screenshots" UninstNext
+    StrCmp $1 "autofish_selftest.log" UninstNext
+    StrCmp $1 "autofish_dialog.log" UninstNext
+    StrCmp $1 "uninstall.exe" UninstNext
+    IfFileExists "$INSTDIR\$1\*.*" 0 UninstDelFile
+      RMDir /r "$INSTDIR\$1"
+      Goto UninstNext
+    UninstDelFile:
+      Delete "$INSTDIR\$1"
+    UninstNext:
+      FindNext $0 $1
+      Goto UninstLoop
+  UninstDone:
+    FindClose $0
+    Delete "$INSTDIR\uninstall.exe"
+    ; 若目录内仍有用户数据则保留该目录
+    RMDir "$INSTDIR"
 
-  Delete "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk"
-  Delete "$SMPROGRAMS\${APPNAME}\卸载 ${APPNAME}.lnk"
-  RMDir "$SMPROGRAMS\${APPNAME}"
-  Delete "$DESKTOP\${APPNAME}.lnk"
+    Delete "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk"
+    Delete "$SMPROGRAMS\${APPNAME}\卸载 ${APPNAME}.lnk"
+    RMDir "$SMPROGRAMS\${APPNAME}"
+    Delete "$DESKTOP\${APPNAME}.lnk"
 
-  DeleteRegKey HKCU "${REGKEY}"
+    DeleteRegKey HKCU "${REGKEY}"
 SectionEnd
