@@ -151,7 +151,7 @@ models\ch_PP-OCRv4_det_infer.onnx / models\ch_PP-OCRv4_rec_infer.onnx
 makensis /DPAYLOAD="<payload 绝对路径>" /DOUTFILE="<输出 exe 路径>" installer\AutofishSetup.nsi
 ```
 
-安装包装到 `$LOCALAPPDATA\Autofish`、无需管理员权限；安装前会显示「快捷方式」页面，**创建桌面快捷方式**与**在开始菜单中显示**两项默认都不勾选，由用户手动选择。静默安装默认不创建快捷方式，可用 `/DESKTOPSHORTCUT` / `/STARTMENUSHORTCUT` 显式启用。卸载删除全部程序文件，**保留** `config.json` / `prefs.json` / `logs\` / `Screenshots\`（传奇品质截图，仅在触发截图时创建）。
+安装包装到 `$LOCALAPPDATA\Autofish`、无需管理员权限；安装前会显示「快捷方式」页面，**创建桌面快捷方式**与**在开始菜单中显示**两项默认都不勾选，由用户手动选择。静默安装默认不创建快捷方式，可用 `/DESKTOPSHORTCUT` / `/STARTMENUSHORTCUT` 显式启用。卸载时显示「卸载选项」页面，**「保留用户数据（config.json、prefs.json、logs、Screenshots）」默认勾选**；取消勾选则卸载时一并删除（静默卸载可用 `/DELETEUSERDATA` 改为删除），默认保留 `config.json` / `prefs.json` / `logs\` / `Screenshots\`（传奇品质截图，仅在触发截图时创建）。
 
 ---
 
