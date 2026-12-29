@@ -54,6 +54,7 @@ public sealed class AppStore
     private DispatcherQueue? _dq;
     private CancellationTokenSource? _cts;
     private int _polling;
+    private readonly SemaphoreSlim _configSaveGate = new(1, 1);   // 配置保存按调用顺序串行提交
 
     // 热键启动检测：引擎热键只改 bot 状态，C# 靠轮询 running 的 false→true 边沿识别「启动」
     private bool _runningSampled;
@@ -254,15 +255,25 @@ public sealed class AppStore
             ShowToast("未连接到钓鱼引擎", ToastKind.Error, 2400);
             return;
         }
-        var (ok, json, err) = await Engine.PostJsonAsync("/api/config", patch).ConfigureAwait(true);
-        if (!ok)
+        // 快速连续修改（连点 NumberBox 步进等）时按调用顺序串行提交，
+        // 避免多个 /api/config 并发到达引擎后乱序落盘，导致最终保存不是用户最后设的值。
+        await _configSaveGate.WaitAsync().ConfigureAwait(true);
+        try
         {
-            ShowToast("保存失败：" + err, ToastKind.Error, 3200);
-            return;
+            var (ok, json, err) = await Engine.PostJsonAsync("/api/config", patch).ConfigureAwait(true);
+            if (!ok)
+            {
+                ShowToast("保存失败：" + err, ToastKind.Error, 3200);
+                return;
+            }
+            if (json is JsonObject o && o["config"] is JsonObject cfg) Config = (JsonObject)cfg.DeepClone();
+            if (toast) ShowToast("设置已保存", ToastKind.Success, 1200);
+            Notify();
         }
-        if (json is JsonObject o && o["config"] is JsonObject cfg) Config = (JsonObject)cfg.DeepClone();
-        if (toast) ShowToast("设置已保存", ToastKind.Success, 1200);
-        Notify();
+        finally
+        {
+            _configSaveGate.Release();
+        }
     }
 
     public async Task SavePrefsAsync(JsonObject patch, bool toast = false)

@@ -314,6 +314,11 @@ bool Bot::start(HWND hwnd) {
     cfg_ = config_provider ? config_provider() : Config();
     hwnd_ = hwnd;
     stop_requested_ = false;
+    {
+        std::lock_guard<std::mutex> g(pause_mu_);
+        pause_reason_.clear();
+        pause_requested_ = false;
+    }
     extend_remaining_ = (int)cfg_.extend_count;
     legendary_pending_ = false;
     {
@@ -379,10 +384,22 @@ void Bot::emit_stats() {
 
 bool Bot::sleep_ms(int ms) {
     std::unique_lock<std::mutex> lk(stop_mu_);
-    if (stop_requested_.load()) return false;
+    if (stop_requested_.load() || pause_requested_.load()) return false;
     if (ms <= 0) return true;
-    bool stopped = stop_cv_.wait_for(lk, std::chrono::milliseconds(ms), [this]() { return stop_requested_.load(); });
+    bool stopped = stop_cv_.wait_for(lk, std::chrono::milliseconds(ms),
+                                     [this]() { return stop_requested_.load() || pause_requested_.load(); });
     return !stopped;
+}
+
+// 线程安全的暂停请求：由实时监视线程（或状态机自身）调用，立即唤醒所有等待并让 run() 真正暂停。
+void Bot::request_pause(const std::string& reason) {
+    {
+        std::lock_guard<std::mutex> g(pause_mu_);
+        if (pause_requested_.load()) return;
+        pause_reason_ = reason;
+        pause_requested_ = true;
+    }
+    stop_cv_.notify_all();
 }
 
 void Bot::read_client() {
@@ -399,8 +416,9 @@ Bot::GrabRoi Bot::grab_roi(const std::string& name) {
     read_client();
     int L = rect_L_, T = rect_T_, W = rect_W_, H = rect_H_;
     int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
-    auto it = cfg_.roi.find(name);
-    Roi r = it != cfg_.roi.end() ? it->second : Roi{};
+    Config cfg = cfg_now();
+    auto it = cfg.roi.find(name);
+    Roi r = it != cfg.roi.end() ? it->second : Roi{};
     roi_to_px(r, W, H, 0, 0, x0, y0, x1, y1);
     g.sub = grab_screen_rect(L + x0, T + y0, x1 - x0, y1 - y0);
     g.ox = x0; g.oy = y0; g.W = W; g.H = H;
@@ -501,17 +519,29 @@ bool Bot::tick_sleep(double t0) {
 }
 
 void Bot::watch_loop() {
-    while (!stop_requested_) {
+    while (!stop_requested_ && !pause_requested_ && main_alive_) {
         try {
+            if (!is_window(hwnd_)) { sleep_ms(500); continue; }
+            // 常驻实时监听：不管状态机正处在抛竿、收鱼、等待上钩、收竿还是延时处理，
+            // 都持续识别「系统提示区」；一旦出现「鱼饵不足 / 鱼桶满了」立即请求暂停，
+            // 不再等程序执行到某个检查点才识别。
+            TextRes sysr = ocr_roi("sys_msg");
+            if (rec.match(sysr.text, "bucket_full")) { request_pause("bucket_full"); break; }
+            if (rec.match(sysr.text, "no_bait")) { request_pause("no_bait"); break; }
+            {
+                std::lock_guard<std::mutex> g(cache_mu_);
+                if (sysr.gen == gen_) cache_["sys_msg"] = sysr;
+            }
+            if (pause_requested_) break;
+
             std::vector<std::string> plan;
             {
                 std::lock_guard<std::mutex> g(cache_mu_);
                 plan = watch_plan_;
             }
-            if (plan.empty()) { sleep_ms(200); continue; }
-            if (!is_window(hwnd_)) { sleep_ms(500); continue; }
             for (auto& name : plan) {
-                if (stop_requested_) break;
+                if (stop_requested_ || pause_requested_) break;
+                if (name == "sys_msg") continue;   // 系统提示区已由上面的实时监听到
                 bool still;
                 {
                     std::lock_guard<std::mutex> g(cache_mu_);
@@ -524,6 +554,11 @@ void Bot::watch_loop() {
                     if (res.gen == gen_) cache_[name] = res;
                 }
             }
+            int poll = 100;
+            { Config cfg = cfg_now(); poll = cfg.poll_interval_ms; }
+            if (poll < 30) poll = 30;
+            if (poll > 2000) poll = 2000;
+            sleep_ms(poll);
         } catch (const std::exception& e) {
             log.warn(fmt_str("文字监视线程异常：%s", e.what()));
             sleep_ms(500);
@@ -550,8 +585,18 @@ void Bot::run() {
         log.info(fmt_str("脚本启动：抛竿长按 %d ms，等待上钩 %.0f 秒，延续次数 %s",
                          cfg_.cast_ms, cfg_.wait_bite_timeout_s, ext_txt.c_str()));
         BotState nxt = BotState::CAST;
-        while (!stop_requested_) {
+        while (!stop_requested_ && !pause_requested_) {
             if (!is_window(hwnd_)) { fail("游戏窗口已关闭"); break; }
+            // 每个状态切换前刷新一次配置：运行中修改的时长/范围等立即在下一个状态生效
+            cfg_ = cfg_now();
+            // 任何状态（抛竿/收鱼/等待/收竿/延时）都先查系统提示区：
+            // 出现「鱼饵不足 / 鱼桶满了」立即暂停，避免在底部提示捷径分支里继续点鼠标左键
+            {
+                TextRes sysr = ocr_roi("sys_msg");
+                Obs obs;
+                obs.sys_text = sysr.text;
+                if (check_blockers(obs)) break;
+            }
             set_state(nxt);
             if (nxt == BotState::CAST) nxt = do_cast();
             else if (nxt == BotState::WAIT_BITE) nxt = do_wait_bite();
@@ -561,7 +606,23 @@ void Bot::run() {
             else nxt = NONE_STATE;
             if (nxt == NONE_STATE) break;
         }
-        if ((BotState)state_.load() != BotState::PAUSED) set_state(BotState::STOPPED);
+        if ((BotState)state_.load() == BotState::PAUSED) {
+            // 状态机自身已暂停（例如抛竿后检查到提示）：清掉可能同时到达的监听请求，避免重复弹提示
+            std::lock_guard<std::mutex> g(pause_mu_);
+            pause_requested_ = false;
+            pause_reason_.clear();
+        } else if (pause_requested_.load()) {
+            std::string reason;
+            {
+                std::lock_guard<std::mutex> g(pause_mu_);
+                reason = pause_reason_;
+                pause_requested_ = false;
+                pause_reason_.clear();
+            }
+            do_pause(reason.empty() ? "paused" : reason);
+        } else {
+            set_state(BotState::STOPPED);
+        }
     } catch (const std::exception& e) {
         log.error("脚本异常终止", true);
         last_error = e.what();
@@ -668,17 +729,15 @@ BotState Bot::do_cast() {
         TextRes hint = ocr_roi("bottom_hint");
         std::string hs = rec.classify_hint(hint.text);
         if (stop_requested_) return NONE_STATE;
-        if (hs == "reel") {
-            log.info(fmt_str("检测到鱼竿已抛出（%s），直接等待上钩", hint.text.c_str()));
-            return BotState::WAIT_BITE;
-        }
-        if (hs == "collect") {
-            log.info(fmt_str("检测到有待收取的鱼（%s），先收鱼", hint.text.c_str()));
-            return BotState::CAUGHT;
-        }
         if (hs == "casting") {
             mouse.left_up();
-            sleep_ms(300);
+            if (!sleep_ms(300)) return NONE_STATE;
+        } else if (hs == "reel" || hs == "collect") {
+            // 底部「F结束钓鱼…按住收线 / F收起鱼竿」只是常驻操作提示：不代表有鱼待收，
+            // 也不能据此跳过抛竿（旧逻辑据此点 60ms 左键或直接等待，绕过了 cast_ms 长按，
+            // 还会在提示持续时一直点左键）。校验开关打开时也只做「释放再按住」的准备，
+            // 每次 CAST 都按 cfg.cast_ms 真实抛竿。
+            log.debug(fmt_str("底部提示「%s」按正常抛竿处理", hint.text.c_str()));
         } else if (hs == "unknown" && !hint.text.empty()) {
             log.debug(fmt_str("底部提示未能归类：「%s」", hint.text.c_str()));
         }
@@ -707,7 +766,7 @@ BotState Bot::do_wait_bite() {
     double deadline = now_monotonic() + cfg.wait_bite_timeout_s;
     int tick = 0;
     int charge_streak = 0;
-    while (!stop_requested_) {
+    while (!stop_requested_ && !pause_requested_) {
         double t0 = now_monotonic();
         ExclaimResult ex = detect_exclaim();
         if (ex.hit) {
@@ -736,10 +795,9 @@ BotState Bot::do_wait_bite() {
             sleep_ms(900);
             return BotState::CAST;
         }
-        if (obs.hint_state == "collect") {
-            log.info("检测到已钓到鱼，进入收鱼");
-            return BotState::CAUGHT;
-        }
+        // 注意：底部「F收起鱼竿」不是「已钓到鱼」的信号（鱼上钩前它也会出现），
+        // 不能据此进入 CAUGHT 点左键（曾导致每次抛竿后 ~1 秒就多点一次左键）。
+        // 真正钓到鱼由 do_reel() 的捕获横幅识别进入 CAUGHT。
         if (obs.hint_state == "charge") {
             charge_streak++;
             if (charge_streak >= 2) {
@@ -788,7 +846,7 @@ BotState Bot::do_reel() {
     double last_probe_log = 0.0;
     double last_switch = 0.0;
     int retry_press = 0;   // 首次长按未生效时允许补发一次
-    while (!stop_requested_) {
+    while (!stop_requested_ && !pause_requested_) {
         double t0 = now_monotonic();
         if (tension_on) {
             TensionRead r;
@@ -951,6 +1009,13 @@ BotState Bot::do_caught() {
         capture_legendary_after_catch(cfg_);
     }
     if (!sleep_ms(350)) return NONE_STATE;
+    {
+        // 收鱼点击前再确认一次「鱼饵不足 / 鱼桶满了」：命中则暂停，不点击左键
+        TextRes sysr = ocr_roi("sys_msg");
+        Obs obs;
+        obs.sys_text = sysr.text;
+        if (check_blockers(obs)) return NONE_STATE;
+    }
     mouse.click(60);
     log.info("点按左键收鱼");
     if (!sleep_ms(cfg_.catch_wait_ms)) return NONE_STATE;

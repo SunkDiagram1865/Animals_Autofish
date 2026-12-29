@@ -151,6 +151,7 @@ private:
     std::vector<std::string> kws(const std::string& key, const char* fallback);
     Obs snapshot();
     bool check_blockers(const Obs& obs);
+    void request_pause(const std::string& reason);
     bool tick_sleep(double t0);
     void watch_loop();
     void run();
@@ -175,6 +176,9 @@ private:
     std::atomic<bool> main_alive_{ false };
     std::atomic<int> state_{ 0 };
     std::atomic<bool> stop_requested_{ false };
+    std::atomic<bool> pause_requested_{ false };
+    std::mutex pause_mu_;
+    std::string pause_reason_;
     std::mutex stop_mu_;
     std::condition_variable stop_cv_;
 

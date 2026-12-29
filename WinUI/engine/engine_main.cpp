@@ -35,6 +35,7 @@
 
 static Config g_cfg;
 static std::mutex g_cfg_mu;
+static std::mutex g_cfg_api_mu;   // 串行化 /api/config 的读-改-写-落盘，避免快速连续保存互相覆盖
 static Logger* g_log = nullptr;
 static Recognizer* g_rec = nullptr;
 static HotkeyManager* g_hk = nullptr;
@@ -676,6 +677,7 @@ static void apply_patch_to_cfg(Config& c, const Json& p) {
 }
 
 static void api_config(const std::string& body, int& status, std::string& out) {
+    std::lock_guard<std::mutex> cfg_api_lock(g_cfg_api_mu);
     bool ok = false;
     Json patch = Json::parse(body, &ok);
     if (!ok || !patch.is_obj()) { status = 400; out = err_json("请求格式错误"); return; }
