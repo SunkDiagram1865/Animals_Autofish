@@ -725,23 +725,11 @@ Bot::Target Bot::extend_target(const Obs& obs) {
 
 BotState Bot::do_cast() {
     Config cfg = cfg_now();
-    if (cfg.verify_bottom_hint) {
-        TextRes hint = ocr_roi("bottom_hint");
-        std::string hs = rec.classify_hint(hint.text);
-        if (stop_requested_) return NONE_STATE;
-        if (hs == "casting") {
-            mouse.left_up();
-            if (!sleep_ms(300)) return NONE_STATE;
-        } else if (hs == "reel" || hs == "collect") {
-            // 底部「F结束钓鱼…按住收线 / F收起鱼竿」只是常驻操作提示：不代表有鱼待收，
-            // 也不能据此跳过抛竿（旧逻辑据此点 60ms 左键或直接等待，绕过了 cast_ms 长按，
-            // 还会在提示持续时一直点左键）。校验开关打开时也只做「释放再按住」的准备，
-            // 每次 CAST 都按 cfg.cast_ms 真实抛竿。
-            log.debug(fmt_str("底部提示「%s」按正常抛竿处理", hint.text.c_str()));
-        } else if (hs == "unknown" && !hint.text.empty()) {
-            log.debug(fmt_str("底部提示未能归类：「%s」", hint.text.c_str()));
-        }
-    }
+    // 不再校验底部提示：游戏底部只显示常驻操作提示（如「F收起鱼竿」），没有可靠的
+    // 「可抛竿」状态文本；勾选校验时会额外读一次 OCR / 走「先松开再按住」分支，
+    // 导致钓到鱼之后的第一次抛竿经常不被游戏接受（角色仍握竿站着）。
+    // 这里直接按配置的 cast_ms 真实长按抛竿（与取消勾选校验时经实机验证可靠的路径一致）。
+    // config.verify_bottom_hint 字段保留仅为兼容旧 config.json，不再参与判断。
     mouse.left_down();
     bool ok = sleep_ms(cfg.cast_ms);
     mouse.left_up();
