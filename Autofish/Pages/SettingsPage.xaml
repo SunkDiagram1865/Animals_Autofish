@@ -145,6 +145,13 @@
                 <ToggleSwitch x:Name="VerifyHintToggle" Toggled="VerifyHintToggle_Toggled" />
             </toolkit:SettingsCard>
 
+            <toolkit:SettingsCard Header="防踢模式" Description="连续 3 次出现「鱼竿仍握在手中」并重新抛竿时，自动停止脚本">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE7BA;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <ToggleSwitch x:Name="AntiKickToggle" Toggled="AntiKickToggle_Toggled" />
+            </toolkit:SettingsCard>
+
             <toolkit:SettingsCard Header="钓到传奇品质截图" Description="钓到传奇品质后，1400 毫秒截取游戏窗口，保存到程序目录 ./Screenshots/">
                 <toolkit:SettingsCard.HeaderIcon>
                     <FontIcon Glyph="&#xE722;" />

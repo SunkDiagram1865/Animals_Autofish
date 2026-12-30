@@ -645,6 +645,7 @@ static void apply_patch_to_cfg(Config& c, const Json& p) {
     if (p.has("legendary_screenshot")) c.legendary_screenshot = p.get("legendary_screenshot").as_bool(c.legendary_screenshot);
     if (p.has("extend_count")) c.extend_count = clamp_i((int)p.get("extend_count").as_int(c.extend_count), -1, 9999);
     if (p.has("verify_bottom_hint")) c.verify_bottom_hint = p.get("verify_bottom_hint").as_bool(c.verify_bottom_hint);
+    if (p.has("anti_kick")) c.anti_kick = p.get("anti_kick").as_bool(c.anti_kick);
     if (p.has("sound_pc")) c.sound_pc = p.get("sound_pc").as_bool(c.sound_pc);
     if (p.has("debug")) c.debug = p.get("debug").as_bool(c.debug);
     if (p.has("tension_enabled")) c.tension_enabled = p.get("tension_enabled").as_bool(c.tension_enabled);

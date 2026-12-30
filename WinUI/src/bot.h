@@ -193,6 +193,7 @@ private:
     int rect_L_ = 0, rect_T_ = 0, rect_W_ = 0, rect_H_ = 0;
     int extend_remaining_ = 0;
     bool legendary_pending_ = false;
+    int anti_kick_recast_count_ = 0;
     std::mutex cache_mu_;
     std::map<std::string, TextRes> cache_;
     std::vector<std::string> watch_plan_;

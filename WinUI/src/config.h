@@ -38,6 +38,7 @@ struct Config {
     bool legendary_screenshot = false;
     int extend_count = 0;
     bool verify_bottom_hint = true;
+    bool anti_kick = false;
     bool sound_pc = true;
     bool debug = false;
     bool tension_enabled = true;

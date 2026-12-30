@@ -12,6 +12,7 @@
   "legendary_screenshot": false,
   "extend_count": 0,
   "verify_bottom_hint": true,
+  "anti_kick": false,
   "sound_pc": true,
   "debug": false,
   "tension_enabled": true,

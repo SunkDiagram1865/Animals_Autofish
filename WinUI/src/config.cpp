@@ -99,6 +99,7 @@ static Config config_from_json(const Json& d) {
     if (has("legendary_screenshot")) c.legendary_screenshot = d.get("legendary_screenshot").as_bool(c.legendary_screenshot);
     if (has("extend_count")) c.extend_count = (int)d.get("extend_count").as_num(c.extend_count);
     if (has("verify_bottom_hint")) c.verify_bottom_hint = d.get("verify_bottom_hint").as_bool(c.verify_bottom_hint);
+    if (has("anti_kick")) c.anti_kick = d.get("anti_kick").as_bool(c.anti_kick);
     if (has("sound_pc")) c.sound_pc = d.get("sound_pc").as_bool(c.sound_pc);
     if (has("debug")) c.debug = d.get("debug").as_bool(c.debug);
     if (has("tension_enabled")) c.tension_enabled = d.get("tension_enabled").as_bool(c.tension_enabled);
@@ -136,6 +137,7 @@ static Json config_to_json(const Config& c) {
     d.set("legendary_screenshot", Json::boolean(c.legendary_screenshot));
     d.set("extend_count", Json::integer(c.extend_count));
     d.set("verify_bottom_hint", Json::boolean(c.verify_bottom_hint));
+    d.set("anti_kick", Json::boolean(c.anti_kick));
     d.set("sound_pc", Json::boolean(c.sound_pc));
     d.set("debug", Json::boolean(c.debug));
     d.set("tension_enabled", Json::boolean(c.tension_enabled));

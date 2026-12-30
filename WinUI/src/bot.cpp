@@ -321,6 +321,7 @@ bool Bot::start(HWND hwnd) {
     }
     extend_remaining_ = (int)cfg_.extend_count;
     legendary_pending_ = false;
+    anti_kick_recast_count_ = 0;
     {
         std::lock_guard<std::mutex> g(stats_mu_);
         stats_.start_time = now_unix();
@@ -770,6 +771,7 @@ BotState Bot::do_wait_bite() {
         double t0 = now_monotonic();
         ExclaimResult ex = detect_exclaim();
         if (ex.hit) {
+            anti_kick_recast_count_ = 0;
             {
                 std::lock_guard<std::mutex> g(stats_mu_);
                 stats_.bites++;
@@ -802,6 +804,15 @@ BotState Bot::do_wait_bite() {
             charge_streak++;
             if (charge_streak >= 2) {
                 log.warn(fmt_str("鱼竿仍握在手中（%s），重新抛竿", obs.hint_text.c_str()));
+                if (cfg_now().anti_kick) {
+                    anti_kick_recast_count_++;
+                    if (anti_kick_recast_count_ >= 3) {
+                        log.warn("防踢模式：已连续 3 次重新抛竿，自动停止脚本");
+                        return NONE_STATE;
+                    }
+                } else {
+                    anti_kick_recast_count_ = 0;
+                }
                 return BotState::CAST;
             }
         } else {
