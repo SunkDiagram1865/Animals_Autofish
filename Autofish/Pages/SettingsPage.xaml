@@ -138,6 +138,13 @@
                 </StackPanel>
             </toolkit:SettingsCard>
 
+            <toolkit:SettingsCard Header="抛竿前校验底部提示" Description="底部显示「按住蓄力」才抛竿，避免误按">
+                <toolkit:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE73E;" />
+                </toolkit:SettingsCard.HeaderIcon>
+                <ToggleSwitch x:Name="VerifyHintToggle" Toggled="VerifyHintToggle_Toggled" />
+            </toolkit:SettingsCard>
+
             <toolkit:SettingsCard Header="钓到传奇品质截图" Description="钓到传奇品质后，1400 毫秒截取游戏窗口，保存到程序目录 ./Screenshots/">
                 <toolkit:SettingsCard.HeaderIcon>
                     <FontIcon Glyph="&#xE722;" />
